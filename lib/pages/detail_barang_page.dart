@@ -4,7 +4,7 @@ import 'pemeriksaan_pc_page.dart';
 import 'pemeriksaan_perangkat_page.dart';
 import 'rating_utils.dart';
 
-class DetailBarangPage extends StatelessWidget {
+class DetailBarangPage extends StatefulWidget {
   final Map<String, dynamic> barang;
 
   const DetailBarangPage({
@@ -12,6 +12,11 @@ class DetailBarangPage extends StatelessWidget {
     required this.barang,
   });
 
+  @override
+  State<DetailBarangPage> createState() => _DetailBarangPageState();
+}
+
+class _DetailBarangPageState extends State<DetailBarangPage> {
   Color warnaKondisi(String kondisi) {
     switch (kondisi) {
       case 'Baik':
@@ -25,9 +30,25 @@ class DetailBarangPage extends StatelessWidget {
     }
   }
 
+  // Menentukan kondisi berdasarkan rating pemeriksaan terbaru.
+  String kondisiDariRating(int? rating, String kondisiAwal) {
+    if (rating == null) {
+      return kondisiAwal;
+    }
+
+    if (rating == 5) {
+      return 'Baik';
+    } else if (rating >= 3) {
+      return 'Rusak Ringan';
+    } else {
+      return 'Rusak Berat';
+    }
+  }
+
   Widget halamanPemeriksaan(Map unit) {
-    final nama = (barang['nama'] ?? '').toString().toLowerCase();
-    final gambar = (barang['gambar'] ?? '').toString();
+    final nama =
+    (widget.barang['nama'] ?? '').toString().toLowerCase();
+    final gambar = (widget.barang['gambar'] ?? '').toString();
 
     if (nama.contains('keyboard')) {
       return PemeriksaanKeyboardPage(
@@ -57,11 +78,11 @@ class DetailBarangPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final List daftarUnit = barang['barang'] ?? [];
+    final List daftarUnit = widget.barang['barang'] ?? [];
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(barang['nama'] ?? 'Detail Barang'),
+        title: Text(widget.barang['nama'] ?? 'Detail Barang'),
         backgroundColor: Colors.green,
         foregroundColor: Colors.white,
       ),
@@ -74,14 +95,14 @@ class DetailBarangPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  barang['nama'] ?? '',
+                  widget.barang['nama'] ?? '',
                   style: const TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 const SizedBox(height: 6),
-                Text('Total: ${barang['jumlah']} unit'),
+                Text('Total: ${widget.barang['jumlah']} unit'),
                 const SizedBox(height: 8),
                 const Text(
                   'Daftar Kondisi Unit:',
@@ -101,10 +122,17 @@ class DetailBarangPage extends StatelessWidget {
               const SizedBox(height: 8),
               itemBuilder: (context, index) {
                 final unit = daftarUnit[index];
-                final kondisi =
-                    unit['kondisi'] ?? 'Belum diperiksa';
+
                 final rating =
                 RatingUtils.ambil(unit['kode'].toString());
+
+                final kondisiAwal =
+                    unit['kondisi'] ?? 'Belum diperiksa';
+
+                final kondisi = kondisiDariRating(
+                  rating,
+                  kondisiAwal,
+                );
 
                 return Card(
                   child: ListTile(
@@ -159,14 +187,18 @@ class DetailBarangPage extends StatelessWidget {
                         ),
                       ),
                     ),
-                    onTap: () {
-                      Navigator.push(
+                    onTap: () async {
+                      final hasil = await Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (context) =>
                               halamanPemeriksaan(unit),
                         ),
                       );
+
+                      if (hasil == true && mounted) {
+                        setState(() {});
+                      }
                     },
                   ),
                 );

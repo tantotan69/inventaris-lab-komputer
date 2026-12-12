@@ -1,9 +1,12 @@
+
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:rive/rive.dart';
+import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
 import 'pages/login_page.dart';
+import 'providers/barang_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,7 +19,16 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  runApp(const InventarisApp());
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => BarangProvider(),
+        ),
+      ],
+      child: const InventarisApp(),
+    ),
+  );
 }
 
 class InventarisApp extends StatelessWidget {

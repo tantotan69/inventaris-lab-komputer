@@ -1,11 +1,10 @@
 
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
-import 'detail_barang_page.dart';
+import 'package:provider/provider.dart';
 
-const String urlInventaris =
-    'https://raw.githubusercontent.com/tantotan69/inventaris-lab-api/refs/heads/main/inventaris.json';
+import '../models/barang_model.dart';
+import '../providers/barang_provider.dart';
+import 'detail_barang_page.dart';
 
 class DaftarBarangPage extends StatefulWidget {
   const DaftarBarangPage({super.key});
@@ -15,29 +14,33 @@ class DaftarBarangPage extends StatefulWidget {
 }
 
 class _DaftarBarangPageState extends State<DaftarBarangPage> {
-  late Future<List<Map<String, dynamic>>> futureInventaris;
-
   @override
   void initState() {
     super.initState();
-    futureInventaris = ambilDataInventaris();
-  }
 
-  Future<List<Map<String, dynamic>>> ambilDataInventaris() async {
-    final response = await http.get(Uri.parse(urlInventaris));
-
-    if (response.statusCode == 200) {
-      final data = jsonDecode(response.body);
-      return List<Map<String, dynamic>>.from(data['kategori']);
-    }
-
-    throw Exception('Gagal mengambil data inventaris');
-  }
-
-  void muatUlang() {
-    setState(() {
-      futureInventaris = ambilDataInventaris();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<BarangProvider>().fetchBarang();
+      }
     });
+  }
+
+  // Mengubah Model menjadi Map agar tetap kompatibel
+  // dengan DetailBarangPage yang sudah ada.
+  Map<String, dynamic> barangToMap(BarangModel barang) {
+    return {
+      'id': barang.id,
+      'nama': barang.nama,
+      'ikon': barang.ikon,
+      'gambar': barang.gambar,
+      'jumlah': barang.jumlah,
+      'barang': barang.barang.map((unit) {
+        return {
+          'kode': unit.kode,
+          'kondisi': unit.kondisi,
+        };
+      }).toList(),
+    };
   }
 
   @override
@@ -49,22 +52,24 @@ class _DaftarBarangPageState extends State<DaftarBarangPage> {
         foregroundColor: Colors.white,
         actions: [
           IconButton(
-            onPressed: muatUlang,
+            onPressed: () {
+              context.read<BarangProvider>().fetchBarang();
+            },
             icon: const Icon(Icons.refresh),
             tooltip: 'Muat ulang',
           ),
         ],
       ),
-      body: FutureBuilder<List<Map<String, dynamic>>>(
-        future: futureInventaris,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+
+      body: Consumer<BarangProvider>(
+        builder: (context, provider, child) {
+          if (provider.isLoading) {
             return const Center(
               child: CircularProgressIndicator(),
             );
           }
 
-          if (snapshot.hasError) {
+          if (provider.error != null) {
             return Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -78,7 +83,9 @@ class _DaftarBarangPageState extends State<DaftarBarangPage> {
                   const Text('Gagal memuat data inventaris'),
                   const SizedBox(height: 12),
                   ElevatedButton(
-                    onPressed: muatUlang,
+                    onPressed: () {
+                      provider.fetchBarang();
+                    },
                     child: const Text('Coba Lagi'),
                   ),
                 ],
@@ -86,7 +93,13 @@ class _DaftarBarangPageState extends State<DaftarBarangPage> {
             );
           }
 
-          final daftarBarang = snapshot.data ?? [];
+          final daftarBarang = provider.daftarBarang;
+
+          if (daftarBarang.isEmpty) {
+            return const Center(
+              child: Text('Data inventaris belum tersedia'),
+            );
+          }
 
           return GridView.builder(
             padding: const EdgeInsets.all(16),
@@ -110,7 +123,7 @@ class _DaftarBarangPageState extends State<DaftarBarangPage> {
                       context,
                       MaterialPageRoute(
                         builder: (context) => DetailBarangPage(
-                          barang: barang,
+                          barang: barangToMap(barang),
                         ),
                       ),
                     );
@@ -120,12 +133,13 @@ class _DaftarBarangPageState extends State<DaftarBarangPage> {
                     children: [
                       Expanded(
                         child: Image.network(
-                          barang['gambar'] ?? '',
+                          barang.gambar,
                           width: double.infinity,
                           fit: BoxFit.cover,
                           loadingBuilder:
                               (context, child, progress) {
                             if (progress == null) return child;
+
                             return const Center(
                               child: CircularProgressIndicator(),
                             );
@@ -147,7 +161,7 @@ class _DaftarBarangPageState extends State<DaftarBarangPage> {
                         child: Column(
                           children: [
                             Text(
-                              barang['nama'] ?? 'Tanpa nama',
+                              barang.nama,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
@@ -158,7 +172,7 @@ class _DaftarBarangPageState extends State<DaftarBarangPage> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              '${barang['jumlah']} Unit',
+                              '${barang.jumlah} Unit',
                               style: const TextStyle(
                                 color: Colors.green,
                                 fontWeight: FontWeight.w600,

@@ -1,4 +1,4 @@
-
+import 'rating_utils.dart';
 import 'package:flutter/material.dart';
 
 class PemeriksaanPcPage extends StatefulWidget {
@@ -263,27 +263,46 @@ class _PemeriksaanPcPageState
           // TOMBOL SELESAI PEMERIKSAAN
           // =================================
 
+
           ElevatedButton.icon(
             onPressed: () {
+              final hasil = RatingUtils.hitungRating(kondisi);
+
+              if (hasil == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Periksa semua komponen sebelum menyelesaikan pemeriksaan.',
+                    ),
+                  ),
+                );
+                return;
+              }
+
+              RatingUtils.simpan(
+                widget.unit['kode'].toString(),
+                hasil,
+              );
+
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
+                SnackBar(
                   content: Text(
-                    'Pemeriksaan sementara berhasil diisi. '
-                        'Data belum disimpan ke database.',
+                    'Pemeriksaan selesai. Rating PC: $hasil/5 bintang.',
                   ),
                 ),
               );
+
+              Navigator.pop(context, true);
             },
             icon: const Icon(Icons.check_circle),
-            label: const Text(
-              'Selesai Pemeriksaan',
-            ),
+            label: const Text('Selesai Pemeriksaan'),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF123B63),
               foregroundColor: Colors.white,
               padding: const EdgeInsets.all(15),
             ),
           ),
+
         ],
       ),
     );

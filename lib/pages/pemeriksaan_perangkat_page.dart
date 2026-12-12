@@ -314,10 +314,12 @@ class _PemeriksaanPerangkatPageState
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(
-                    'Pemeriksaan selesai. Rating PC: $hasil/5 bintang.',
+                    'Pemeriksaan ${widget.namaPerangkat} selesai. Rating: $hasil/5 bintang.',
                   ),
                 ),
               );
+
+              Navigator.pop(context, true);
             },
             icon: const Icon(Icons.check_circle),
             label: const Text('Selesai Pemeriksaan'),
