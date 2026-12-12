@@ -1,175 +1,187 @@
 
+import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'tambah_barang_page.dart';
+import 'package:http/http.dart' as http;
 import 'detail_barang_page.dart';
 
-// Halaman Daftar Barang menggunakan StatefulWidget.
+const String urlInventaris =
+    'https://raw.githubusercontent.com/tantotan69/inventaris-lab-api/refs/heads/main/inventaris.json';
+
 class DaftarBarangPage extends StatefulWidget {
   const DaftarBarangPage({super.key});
 
   @override
-  State<DaftarBarangPage> createState() =>
-      _DaftarBarangPageState();
+  State<DaftarBarangPage> createState() => _DaftarBarangPageState();
 }
 
 class _DaftarBarangPageState extends State<DaftarBarangPage> {
+  late Future<List<Map<String, dynamic>>> futureInventaris;
 
-  // Data awal inventaris laboratorium.
-  final List<Map<String, dynamic>> daftarBarang = [
-    {
-      'nama': 'Komputer PC',
-      'jumlah': 20,
-      'kondisi': 'Baik',
-      'ikon': Icons.computer,
-    },
-    {
-      'nama': 'Monitor',
-      'jumlah': 20,
-      'kondisi': 'Baik',
-      'ikon': Icons.desktop_windows,
-    },
-    {
-      'nama': 'Keyboard',
-      'jumlah': 20,
-      'kondisi': 'Rusak Ringan',
-      'ikon': Icons.keyboard,
-    },
-    {
-      'nama': 'Mouse',
-      'jumlah': 20,
-      'kondisi': 'Baik',
-      'ikon': Icons.mouse,
-    },
-  ];
+  @override
+  void initState() {
+    super.initState();
+    futureInventaris = ambilDataInventaris();
+  }
 
-  // Fungsi membuka halaman Tambah Barang.
-  Future<void> tambahBarang() async {
-    final hasil = await Navigator.push<Map<String, dynamic>>(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const TambahBarangPage(),
-      ),
-    );
+  Future<List<Map<String, dynamic>>> ambilDataInventaris() async {
+    final response = await http.get(Uri.parse(urlInventaris));
 
-    // Memasukkan data baru ke dalam daftar.
-    if (hasil != null && mounted) {
-      setState(() {
-        hasil['ikon'] = Icons.inventory_2;
-        daftarBarang.add(hasil);
-      });
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      return List<Map<String, dynamic>>.from(data['kategori']);
     }
+
+    throw Exception('Gagal mengambil data inventaris');
+  }
+
+  void muatUlang() {
+    setState(() {
+      futureInventaris = ambilDataInventaris();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Daftar Barang'),
+        title: const Text('Daftar Inventaris'),
         backgroundColor: Colors.green,
         foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            onPressed: muatUlang,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Muat ulang',
+          ),
+        ],
       ),
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: futureInventaris,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
+          }
 
-      // Menampilkan daftar barang.
-      body: ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: daftarBarang.length,
-
-        itemBuilder: (context, index) {
-          final barang = daftarBarang[index];
-
-          return Card(
-            elevation: 3,
-            margin: const EdgeInsets.only(bottom: 12),
-
-            // InkWell membuat Card bisa ditekan.
-            child: InkWell(
-              onTap: () async {
-                // Membuka halaman Detail Barang.
-                final hasil =
-                await Navigator.push<Map<String, dynamic>>(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => DetailBarangPage(
-                      barang: barang,
-                    ),
+          if (snapshot.hasError) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    Icons.error_outline,
+                    size: 50,
+                    color: Colors.red,
                   ),
-                );
-
-                // Memeriksa hasil edit atau hapus.
-                if (hasil != null && mounted) {
-                  setState(() {
-                    // Jika barang ingin dihapus.
-                    if (hasil['hapus'] == true) {
-                      daftarBarang.removeAt(index);
-                    } else {
-                      // Jika barang mengalami perubahan.
-                      daftarBarang[index] = {
-                        ...daftarBarang[index],
-                        ...hasil,
-                      };
-                    }
-                  });
-                }
-              },
-
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-
-                // Row menyusun ikon dan informasi mendatar.
-                child: Row(
-                  children: [
-                    Icon(
-                      barang['ikon'],
-                      size: 40,
-                      color: Colors.green,
-                    ),
-
-                    const SizedBox(width: 16),
-
-                    // Column menyusun informasi vertikal.
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment:
-                        CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            barang['nama'],
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                          ),
-
-                          Text(
-                            'Jumlah: ${barang['jumlah']} unit',
-                          ),
-
-                          Text(
-                            'Kondisi: ${barang['kondisi']}',
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const Icon(
-                      Icons.arrow_forward_ios,
-                      size: 16,
-                    ),
-                  ],
-                ),
+                  const SizedBox(height: 12),
+                  const Text('Gagal memuat data inventaris'),
+                  const SizedBox(height: 12),
+                  ElevatedButton(
+                    onPressed: muatUlang,
+                    child: const Text('Coba Lagi'),
+                  ),
+                ],
               ),
+            );
+          }
+
+          final daftarBarang = snapshot.data ?? [];
+
+          return GridView.builder(
+            padding: const EdgeInsets.all(16),
+            itemCount: daftarBarang.length,
+            gridDelegate:
+            const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              childAspectRatio: 0.85,
             ),
+            itemBuilder: (context, index) {
+              final barang = daftarBarang[index];
+
+              return Card(
+                elevation: 3,
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => DetailBarangPage(
+                          barang: barang,
+                        ),
+                      ),
+                    );
+                  },
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: Image.network(
+                          barang['gambar'] ?? '',
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          loadingBuilder:
+                              (context, child, progress) {
+                            if (progress == null) return child;
+                            return const Center(
+                              child: CircularProgressIndicator(),
+                            );
+                          },
+                          errorBuilder: (context, error, stackTrace) {
+                            return Container(
+                              color: Colors.grey.shade200,
+                              alignment: Alignment.center,
+                              child: const Text(
+                                'Gambar tidak tersedia',
+                                textAlign: TextAlign.center,
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: Column(
+                          children: [
+                            Text(
+                              barang['nama'] ?? 'Tanpa nama',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              '${barang['jumlah']} Unit',
+                              style: const TextStyle(
+                                color: Colors.green,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Lihat Detail →',
+                              style: TextStyle(
+                                color: Colors.blue,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
           );
         },
-      ),
-
-      // Tombol tambah barang.
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: tambahBarang,
-        backgroundColor: Colors.green,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add),
-        label: const Text('Tambah Barang'),
       ),
     );
   }

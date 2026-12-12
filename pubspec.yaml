@@ -34,6 +34,11 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
+  firebase_core: ^5.2.0
+  firebase_auth: ^7.1.0
+  cloud_firestore: ^7.2.0
+  rive: 0.14.11
+  http: ^1.7.0
 
 dev_dependencies:
   flutter_test:
@@ -55,6 +60,7 @@ flutter:
       # Mendaftarkan folder gambar agar bisa digunakan aplikasi
   assets:
    - assets/images/
+   - assets/animations/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

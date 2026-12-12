@@ -1,7 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:rive/rive.dart';
+
+import 'firebase_options.dart';
 import 'pages/login_page.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Inisialisasi Rive 0.14
+  await RiveNative.init();
+
+  // Inisialisasi Firebase
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
   runApp(const InventarisApp());
 }
 
@@ -13,8 +27,6 @@ class InventarisApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Inventaris Lab Komputer',
-
-      // Halaman pertama yang ditampilkan adalah LoginPage
       home: const LoginPage(),
     );
   }

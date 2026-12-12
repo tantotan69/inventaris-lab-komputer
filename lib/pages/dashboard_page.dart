@@ -2,47 +2,51 @@
 import 'package:flutter/material.dart';
 import 'daftar_barang_page.dart';
 
-// Dashboard menggunakan StatelessWidget karena tidak mengelola perubahan data sendiri.
+
+// Dashboard utama aplikasi Inventaris Laboratorium Komputer.
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
 
   @override
   Widget build(BuildContext context) {
+    // Scaffold merupakan kerangka utama halaman.
     return Scaffold(
-      // AppBar adalah bagian judul di atas halaman.
+      // Bagian atas aplikasi.
       appBar: AppBar(
         title: const Text('Dashboard Inventaris'),
         backgroundColor: Colors.green,
         foregroundColor: Colors.white,
 
-        // Tombol Logut admin
+        // Tombol untuk keluar dari dashboard.
         actions: [
           IconButton(
             icon: const Icon(Icons.logout),
-            tooltip: 'logout',
-            onPressed:(){
+            tooltip: 'Logout',
+            onPressed: () {
+              // Kembali ke halaman login dan menghapus riwayat halaman.
               Navigator.pushNamedAndRemoveUntil(
                 context,
                 '/',
-                (route) => false,
+                    (route) => false,
               );
             },
-          )
+          ),
         ],
       ),
 
-      // LayoutBuilder membantu menyesuaikan tampilan dengan lebar layar.
+      // Mengatur tampilan berdasarkan ukuran layar.
       body: LayoutBuilder(
         builder: (context, constraints) {
-          // Jika lebar layar 600 piksel atau lebih, gunakan tampilan lebar.
+          // Menentukan apakah perangkat memiliki layar lebar.
           final bool layarLebar = constraints.maxWidth >= 600;
 
+          // Membuat halaman dapat digulir.
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Container untuk bagian sambutan.
+                // Bagian sambutan dashboard.
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(16),
@@ -52,16 +56,17 @@ class DashboardPage extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      // Gambar komputer dari folder assets.
+                      // Menampilkan gambar komputer dari assets.
                       Image.asset(
                         'assets/images/komputer.png',
                         width: layarLebar ? 150 : 100,
                         height: layarLebar ? 150 : 100,
                         fit: BoxFit.contain,
                       ),
+
                       const SizedBox(width: 16),
 
-                      // Column menyusun tulisan secara vertikal.
+                      // Menampilkan tulisan sambutan.
                       const Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -87,6 +92,7 @@ class DashboardPage extends StatelessWidget {
 
                 const SizedBox(height: 24),
 
+                // Judul ringkasan inventaris.
                 const Text(
                   'Ringkasan Inventaris',
                   style: TextStyle(
@@ -97,7 +103,7 @@ class DashboardPage extends StatelessWidget {
 
                 const SizedBox(height: 12),
 
-                // Grid menyesuaikan jumlah kolom dengan lebar layar.
+                // Menampilkan kartu ringkasan dalam bentuk grid.
                 GridView.count(
                   crossAxisCount: layarLebar ? 4 : 2,
                   shrinkWrap: true,
@@ -131,15 +137,17 @@ class DashboardPage extends StatelessWidget {
 
                 const SizedBox(height: 24),
 
-                // Tombol untuk membuka halaman daftar barang.
+                // Tombol pertama untuk membuka daftar barang lokal.
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
                     onPressed: () {
+                      // Membuka halaman daftar barang lokal.
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => const DaftarBarangPage(),
+                          builder: (context) =>
+                          const DaftarBarangPage(),
                         ),
                       );
                     },
@@ -152,6 +160,10 @@ class DashboardPage extends StatelessWidget {
                     ),
                   ),
                 ),
+
+                const SizedBox(height: 12),
+
+
               ],
             ),
           );
@@ -160,20 +172,34 @@ class DashboardPage extends StatelessWidget {
     );
   }
 
-  // Fungsi untuk membuat kartu ringkasan agar kode tidak berulang.
-  Widget kartuRingkasan(String judul, String jumlah, IconData ikon) {
+  // Fungsi untuk membuat kartu ringkasan inventaris.
+  Widget kartuRingkasan(
+      String judul,
+      String jumlah,
+      IconData ikon,
+      ) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.green.shade200),
+        border: Border.all(
+          color: Colors.green.shade200,
+        ),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(ikon, size: 30, color: Colors.green),
+          // Ikon kartu.
+          Icon(
+            ikon,
+            size: 30,
+            color: Colors.green,
+          ),
+
           const SizedBox(height: 8),
+
+          // Jumlah barang.
           Text(
             jumlah,
             style: const TextStyle(
@@ -181,6 +207,8 @@ class DashboardPage extends StatelessWidget {
               fontWeight: FontWeight.bold,
             ),
           ),
+
+          // Judul kartu.
           Text(
             judul,
             textAlign: TextAlign.center,

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "373355431984",
+    "project_id": "inventaris-lab-komputer",
+    "storage_bucket": "inventaris-lab-komputer.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:373355431984:android:48cf240887154e895cc5f5",
+        "android_client_info": {
+          "package_name": "com.example.inventaris_lab"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAi8nBriu5CO1B5eeyTHJQEK7rWTVhEhug"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
