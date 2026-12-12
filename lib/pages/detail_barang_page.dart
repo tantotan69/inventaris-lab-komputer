@@ -4,6 +4,8 @@ import 'pemeriksaan_pc_page.dart';
 import 'pemeriksaan_perangkat_page.dart';
 import 'rating_utils.dart';
 
+/// Halaman untuk menampilkan detail kategori dan daftar unit barang.
+/// Pengguna dapat memilih unit untuk melakukan pemeriksaan perangkat.
 class DetailBarangPage extends StatefulWidget {
   final Map<String, dynamic> barang;
 
@@ -17,6 +19,8 @@ class DetailBarangPage extends StatefulWidget {
 }
 
 class _DetailBarangPageState extends State<DetailBarangPage> {
+
+  // Menentukan warna label berdasarkan kondisi perangkat.
   Color warnaKondisi(String kondisi) {
     switch (kondisi) {
       case 'Baik':
@@ -30,7 +34,8 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
     }
   }
 
-  // Menentukan kondisi berdasarkan rating pemeriksaan terbaru.
+  // Menentukan kondisi perangkat berdasarkan hasil rating pemeriksaan terbaru.
+  // Jika belum ada rating, kondisi awal dari data JSON tetap digunakan.
   String kondisiDariRating(int? rating, String kondisiAwal) {
     if (rating == null) {
       return kondisiAwal;
@@ -45,6 +50,8 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
     }
   }
 
+  // Memilih halaman pemeriksaan sesuai jenis kategori perangkat.
+  // Keyboard, Mouse, Monitor, dan PC memiliki halaman pemeriksaan masing-masing.
   Widget halamanPemeriksaan(Map unit) {
     final nama =
     (widget.barang['nama'] ?? '').toString().toLowerCase();
@@ -78,6 +85,7 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Mengambil daftar unit dari kategori barang yang dipilih.
     final List daftarUnit = widget.barang['barang'] ?? [];
 
     return Scaffold(
@@ -89,6 +97,7 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Menampilkan informasi kategori dan jumlah seluruh unit.
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -114,6 +123,8 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
               ],
             ),
           ),
+
+          // Menampilkan seluruh unit dalam bentuk daftar.
           Expanded(
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -123,12 +134,15 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
               itemBuilder: (context, index) {
                 final unit = daftarUnit[index];
 
+                // Mengambil rating hasil pemeriksaan berdasarkan kode unit.
                 final rating =
                 RatingUtils.ambil(unit['kode'].toString());
 
+                // Menggunakan kondisi awal jika unit belum diperiksa.
                 final kondisiAwal =
                     unit['kondisi'] ?? 'Belum diperiksa';
 
+                // Menyesuaikan label kondisi dengan hasil rating terbaru.
                 final kondisi = kondisiDariRating(
                   rating,
                   kondisiAwal,
@@ -150,6 +164,8 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text('Ketuk untuk pemeriksaan'),
+
+                        // Menampilkan lima bintang jika unit sudah diperiksa.
                         if (rating != null)
                           Row(
                             children: [
@@ -169,6 +185,8 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
                           ),
                       ],
                     ),
+
+                    // Menampilkan status kondisi dengan warna yang sesuai.
                     trailing: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
@@ -187,7 +205,9 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
                         ),
                       ),
                     ),
+
                     onTap: () async {
+                      // Membuka halaman pemeriksaan sesuai jenis perangkat.
                       final hasil = await Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -196,6 +216,7 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
                         ),
                       );
 
+                      // Memperbarui tampilan setelah pemeriksaan berhasil diselesaikan.
                       if (hasil == true && mounted) {
                         setState(() {});
                       }

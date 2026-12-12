@@ -1,4 +1,6 @@
 
+/// Model untuk satu unit barang inventaris.
+/// Menyimpan kode barang dan kondisi hasil pemeriksaan.
 class BarangUnit {
   final String kode;
   final String kondisi;
@@ -8,6 +10,7 @@ class BarangUnit {
     required this.kondisi,
   });
 
+  /// Mengubah data JSON satu unit barang menjadi objek BarangUnit.
   factory BarangUnit.fromJson(Map<String, dynamic> json) {
     return BarangUnit(
       kode: json['kode'] ?? '',
@@ -16,6 +19,8 @@ class BarangUnit {
   }
 }
 
+/// Model untuk kategori inventaris, seperti Komputer PC, Monitor,
+/// Keyboard, dan Mouse.
 class BarangModel {
   final String id;
   final String nama;
@@ -33,6 +38,8 @@ class BarangModel {
     required this.barang,
   });
 
+  /// Mengubah satu objek JSON kategori menjadi objek BarangModel.
+  /// Data unit di dalam kategori juga diubah menjadi BarangUnit.
   factory BarangModel.fromJson(Map<String, dynamic> json) {
     return BarangModel(
       id: json['id'] ?? '',
@@ -48,6 +55,8 @@ class BarangModel {
     );
   }
 
+  /// Mengubah seluruh daftar kategori dari JSON menjadi
+  /// Daftar objek BarangModel untuk digunakan oleh aplikasi.
   static List<BarangModel> dariJson(Map<String, dynamic> json) {
     return (json['kategori'] as List<dynamic>)
         .map((item) => BarangModel.fromJson(

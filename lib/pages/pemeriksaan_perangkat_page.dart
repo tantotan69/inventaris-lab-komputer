@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'pemeriksaan_pc_page.dart';
 import 'rating_utils.dart';
 
+/// Halaman pemeriksaan untuk perangkat Keyboard.
+/// Konfigurasi pemeriksaan menggunakan halaman umum PemeriksaanPerangkatPage.
 class PemeriksaanKeyboardPage extends StatelessWidget {
   final Map unit;
   final String gambar;
@@ -32,6 +34,7 @@ class PemeriksaanKeyboardPage extends StatelessWidget {
   }
 }
 
+/// Halaman pemeriksaan untuk perangkat Mouse.
 class PemeriksaanMousePage extends StatelessWidget {
   final Map unit;
   final String gambar;
@@ -62,6 +65,7 @@ class PemeriksaanMousePage extends StatelessWidget {
   }
 }
 
+/// Halaman pemeriksaan untuk perangkat Monitor.
 class PemeriksaanMonitorPage extends StatelessWidget {
   final Map unit;
   final String gambar;
@@ -95,6 +99,8 @@ class PemeriksaanMonitorPage extends StatelessWidget {
   }
 }
 
+/// Halaman pemeriksaan umum yang digunakan bersama oleh Keyboard,
+/// Mouse, dan Monitor. Daftar komponen disesuaikan dengan perangkat.
 class PemeriksaanPerangkatPage extends StatefulWidget {
   final Map unit;
   final String gambar;
@@ -118,9 +124,12 @@ class PemeriksaanPerangkatPage extends StatefulWidget {
 
 class _PemeriksaanPerangkatPageState
     extends State<PemeriksaanPerangkatPage> {
+
+  // Menyimpan kondisi dan catatan untuk setiap komponen perangkat.
   final Map<String, String> kondisi = {};
   final Map<String, TextEditingController> catatan = {};
 
+  // Pilihan kondisi yang tersedia dalam pemeriksaan perangkat.
   final List<String> pilihanKondisi = [
     'Belum diperiksa',
     'Baik',
@@ -132,6 +141,8 @@ class _PemeriksaanPerangkatPageState
   void initState() {
     super.initState();
 
+    // Menginisialisasi kondisi awal dan controller catatan
+    // sesuai daftar komponen perangkat yang diterima.
     for (final item in widget.komponen) {
       kondisi[item] = 'Belum diperiksa';
       catatan[item] = TextEditingController();
@@ -140,12 +151,14 @@ class _PemeriksaanPerangkatPageState
 
   @override
   void dispose() {
+    // Melepaskan controller catatan ketika halaman ditutup.
     for (final controller in catatan.values) {
       controller.dispose();
     }
     super.dispose();
   }
 
+  // Menentukan warna berdasarkan kondisi komponen.
   Color warna(String value) {
     switch (value) {
       case 'Baik':
@@ -161,6 +174,7 @@ class _PemeriksaanPerangkatPageState
 
   @override
   Widget build(BuildContext context) {
+    // Mengambil kode unik unit yang sedang diperiksa.
     final kode = widget.unit['kode'] ?? widget.namaPerangkat;
 
     return Scaffold(
@@ -172,6 +186,7 @@ class _PemeriksaanPerangkatPageState
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // Menampilkan gambar perangkat dengan efek LightSweep.
           Card(
             elevation: 3,
             child: Padding(
@@ -215,7 +230,9 @@ class _PemeriksaanPerangkatPageState
               ),
             ),
           ),
+
           const SizedBox(height: 16),
+
           const Text(
             'DAFTAR KOMPONEN',
             style: TextStyle(
@@ -225,6 +242,7 @@ class _PemeriksaanPerangkatPageState
           ),
           const SizedBox(height: 10),
 
+          // Menampilkan komponen sesuai jenis perangkat.
           ...widget.komponen.map((item) {
             return Card(
               child: ExpansionTile(
@@ -252,6 +270,8 @@ class _PemeriksaanPerangkatPageState
                       children: [
                         const Text('Kondisi komponen'),
                         const SizedBox(height: 8),
+
+                        // Dropdown untuk memilih kondisi setiap komponen.
                         DropdownButtonFormField<String>(
                           initialValue: kondisi[item],
                           isExpanded: true,
@@ -266,6 +286,7 @@ class _PemeriksaanPerangkatPageState
                           }).toList(),
                           onChanged: (value) {
                             if (value != null) {
+                              // Memperbarui kondisi dan tampilan halaman.
                               setState(() {
                                 kondisi[item] = value;
                               });
@@ -273,6 +294,8 @@ class _PemeriksaanPerangkatPageState
                           },
                         ),
                         const SizedBox(height: 12),
+
+                        // Kolom untuk menuliskan catatan pemeriksaan.
                         TextField(
                           controller: catatan[item],
                           maxLines: 2,
@@ -291,10 +314,15 @@ class _PemeriksaanPerangkatPageState
           }),
 
           const SizedBox(height: 16),
+
+          // Menyelesaikan pemeriksaan dan menyimpan hasil rating unit.
           ElevatedButton.icon(
             onPressed: () {
+              // Menghitung rating berdasarkan kondisi seluruh komponen.
               final hasil = RatingUtils.hitungRating(kondisi);
 
+              // Mencegah penyelesaian jika masih ada komponen
+              // yang belum diperiksa.
               if (hasil == null) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
@@ -306,11 +334,13 @@ class _PemeriksaanPerangkatPageState
                 return;
               }
 
+              // Menyimpan rating berdasarkan kode unik perangkat.
               RatingUtils.simpan(
                 widget.unit['kode'].toString(),
                 hasil,
               );
 
+              // Memberikan informasi bahwa pemeriksaan telah selesai.
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(
@@ -319,6 +349,7 @@ class _PemeriksaanPerangkatPageState
                 ),
               );
 
+              // Kembali ke halaman detail dengan tanda pemeriksaan selesai.
               Navigator.pop(context, true);
             },
             icon: const Icon(Icons.check_circle),

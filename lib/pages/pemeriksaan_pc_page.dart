@@ -1,6 +1,8 @@
+
 import 'rating_utils.dart';
 import 'package:flutter/material.dart';
 
+/// Halaman untuk melakukan pemeriksaan kondisi komponen komputer PC.
 class PemeriksaanPcPage extends StatefulWidget {
   final Map unit;
 
@@ -16,6 +18,8 @@ class PemeriksaanPcPage extends StatefulWidget {
 
 class _PemeriksaanPcPageState
     extends State<PemeriksaanPcPage> {
+
+  // Daftar komponen PC yang harus diperiksa oleh petugas.
   final List<String> komponen = [
     'Processor',
     'Motherboard',
@@ -27,6 +31,7 @@ class _PemeriksaanPcPageState
     'Kabel Internal',
   ];
 
+  // Menyimpan kondisi dan catatan pemeriksaan setiap komponen.
   final Map<String, String> kondisi = {};
   final Map<String, TextEditingController> catatan = {};
 
@@ -34,6 +39,8 @@ class _PemeriksaanPcPageState
   void initState() {
     super.initState();
 
+    // Menginisialisasi seluruh komponen dengan kondisi awal
+    // dan menyiapkan controller untuk catatan pemeriksaan.
     for (final item in komponen) {
       kondisi[item] = 'Belum diperiksa';
       catatan[item] = TextEditingController();
@@ -42,6 +49,7 @@ class _PemeriksaanPcPageState
 
   @override
   void dispose() {
+    // Melepaskan seluruh controller untuk mencegah kebocoran memori.
     for (final controller in catatan.values) {
       controller.dispose();
     }
@@ -49,6 +57,7 @@ class _PemeriksaanPcPageState
     super.dispose();
   }
 
+  // Menentukan warna tampilan berdasarkan kondisi komponen.
   Color warna(String value) {
     switch (value) {
       case 'Baik':
@@ -64,6 +73,7 @@ class _PemeriksaanPcPageState
 
   @override
   Widget build(BuildContext context) {
+    // Mengambil kode unit PC yang sedang diperiksa.
     final kode = widget.unit['kode'] ?? 'PC';
 
     return Scaffold(
@@ -72,6 +82,7 @@ class _PemeriksaanPcPageState
         backgroundColor: const Color(0xFF123B63),
         foregroundColor: Colors.white,
         actions: [
+          // Tombol untuk kembali ke halaman daftar PC.
           IconButton(
             tooltip: 'Kembali ke Daftar PC',
             icon: const Icon(Icons.computer),
@@ -86,10 +97,7 @@ class _PemeriksaanPcPageState
         padding: const EdgeInsets.all(16),
         children: [
 
-          // =================================
-          // GAMBAR PC DAN LIGHT SWEEP
-          // =================================
-
+          // Menampilkan gambar ilustrasi PC dengan efek cahaya LightSweep.
           Card(
             elevation: 3,
             child: Padding(
@@ -114,6 +122,7 @@ class _PemeriksaanPcPageState
                             return child;
                           }
 
+                          // Menampilkan indikator saat gambar sedang dimuat.
                           return const Center(
                             child: CircularProgressIndicator(),
                           );
@@ -123,6 +132,7 @@ class _PemeriksaanPcPageState
                             error,
                             stackTrace,
                             ) {
+                          // Menampilkan ikon jika gambar gagal dimuat.
                           return const Center(
                             child: Icon(
                               Icons.broken_image,
@@ -154,10 +164,7 @@ class _PemeriksaanPcPageState
 
           const SizedBox(height: 16),
 
-          // =================================
-          // JUDUL DAFTAR KOMPONEN
-          // =================================
-
+          // Judul bagian daftar komponen yang akan diperiksa.
           const Text(
             'DAFTAR KOMPONEN',
             style: TextStyle(
@@ -168,10 +175,8 @@ class _PemeriksaanPcPageState
 
           const SizedBox(height: 10),
 
-          // =================================
-          // LIST KOMPONEN PC
-          // =================================
-
+          // Menampilkan setiap komponen menggunakan ExpansionTile.
+          // Pengguna dapat membuka komponen untuk mengisi hasil pemeriksaan.
           ...komponen.map((item) {
             return Card(
               child: ExpansionTile(
@@ -187,6 +192,7 @@ class _PemeriksaanPcPageState
                   ),
                 ),
 
+                // Menampilkan kondisi komponen dengan warna yang sesuai.
                 subtitle: Text(
                   kondisi[item]!,
                   style: TextStyle(
@@ -208,6 +214,7 @@ class _PemeriksaanPcPageState
 
                         const SizedBox(height: 8),
 
+                        // Dropdown untuk memilih kondisi setiap komponen.
                         DropdownButtonFormField<String>(
                           initialValue: kondisi[item],
                           isExpanded: true,
@@ -228,6 +235,7 @@ class _PemeriksaanPcPageState
                             );
                           }).toList(),
 
+                          // Memperbarui kondisi ketika pengguna memilih opsi.
                           onChanged: (value) {
                             if (value != null) {
                               setState(() {
@@ -239,6 +247,7 @@ class _PemeriksaanPcPageState
 
                         const SizedBox(height: 12),
 
+                        // Kolom untuk mencatat hasil atau kerusakan komponen.
                         TextField(
                           controller: catatan[item],
                           maxLines: 2,
@@ -259,15 +268,14 @@ class _PemeriksaanPcPageState
 
           const SizedBox(height: 16),
 
-          // =================================
-          // TOMBOL SELESAI PEMERIKSAAN
-          // =================================
-
-
+          // Tombol untuk menyelesaikan pemeriksaan dan menghitung rating.
           ElevatedButton.icon(
             onPressed: () {
+              // Menghitung rating berdasarkan kondisi seluruh komponen.
               final hasil = RatingUtils.hitungRating(kondisi);
 
+              // Pemeriksaan tidak dapat diselesaikan jika masih ada
+              // komponen yang belum diperiksa.
               if (hasil == null) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
@@ -279,11 +287,13 @@ class _PemeriksaanPcPageState
                 return;
               }
 
+              // Menyimpan rating berdasarkan kode unik unit PC.
               RatingUtils.simpan(
                 widget.unit['kode'].toString(),
                 hasil,
               );
 
+              // Memberikan informasi bahwa pemeriksaan berhasil diselesaikan.
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(
@@ -292,6 +302,8 @@ class _PemeriksaanPcPageState
                 ),
               );
 
+              // Kembali ke halaman sebelumnya dengan nilai true
+              // sebagai tanda bahwa pemeriksaan telah selesai.
               Navigator.pop(context, true);
             },
             icon: const Icon(Icons.check_circle),
@@ -309,11 +321,8 @@ class _PemeriksaanPcPageState
   }
 }
 
-
-// ==========================================
-// LIGHT SWEEP EFFECT - VERSI PERTAMA
-// ==========================================
-
+/// Widget untuk memberikan efek cahaya yang bergerak
+/// melintasi gambar perangkat.
 class LightSweep extends StatefulWidget {
   final Widget child;
 
@@ -330,12 +339,14 @@ class LightSweep extends StatefulWidget {
 class _LightSweepState extends State<LightSweep>
     with SingleTickerProviderStateMixin {
 
+  // Controller untuk mengatur pergerakan animasi cahaya.
   late final AnimationController _controller;
 
   @override
   void initState() {
     super.initState();
 
+    // Menjalankan animasi secara berulang dengan durasi satu detik.
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1000),
@@ -346,6 +357,7 @@ class _LightSweepState extends State<LightSweep>
 
   @override
   void dispose() {
+    // Menghentikan animasi dan melepaskan controller.
     _controller.dispose();
     super.dispose();
   }
@@ -356,6 +368,7 @@ class _LightSweepState extends State<LightSweep>
       borderRadius: BorderRadius.circular(12),
       child: LayoutBuilder(
         builder: (context, constraints) {
+          // Menentukan ukuran cahaya berdasarkan lebar gambar.
           final width = constraints.maxWidth;
           final beamWidth = width * 0.30;
 
@@ -363,17 +376,19 @@ class _LightSweepState extends State<LightSweep>
             child: Stack(
               clipBehavior: Clip.hardEdge,
               children: [
-                // Gambar utama
+                // Menampilkan gambar utama sebagai latar animasi.
                 Positioned.fill(
                   child: widget.child,
                 ),
 
-                // Cahaya bergerak
+                // Membuat lapisan cahaya yang bergerak di atas gambar.
                 Positioned.fill(
                   child: IgnorePointer(
                     child: AnimatedBuilder(
                       animation: _controller,
                       builder: (context, child) {
+
+                        // Menghitung posisi cahaya berdasarkan nilai animasi.
                         final position =
                             -beamWidth +
                                 (width + beamWidth * 2) *
@@ -389,6 +404,8 @@ class _LightSweepState extends State<LightSweep>
                               child: Transform.rotate(
                                 angle: 0.20,
                                 child: Container(
+                                  // Membuat gradasi transparan untuk
+                                  // menghasilkan efek pantulan cahaya.
                                   decoration:
                                   const BoxDecoration(
                                     gradient: LinearGradient(
