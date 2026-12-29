@@ -3,32 +3,34 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:rive/rive.dart';
 import 'package:provider/provider.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import 'firebase_options.dart';
 import 'pages/login_page.dart';
 import 'providers/barang_provider.dart';
 
-/// Fungsi utama yang dijalankan pertama kali ketika aplikasi dibuka.
-/// Melakukan inisialisasi Flutter, Rive, Firebase, dan Provider.
+/// Fungsi utama aplikasi.
 Future<void> main() async {
-  // Memastikan seluruh layanan Flutter siap sebelum proses inisialisasi.
+  // Memastikan layanan Flutter siap.
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Inisialisasi library Rive untuk menjalankan animasi pada aplikasi.
+  // Inisialisasi library Rive.
   await RiveNative.init();
 
-  // Menghubungkan aplikasi dengan Firebase sesuai platform yang digunakan.
+  // Inisialisasi Firebase.
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  // Mendaftarkan BarangProvider agar dapat digunakan oleh seluruh widget
-  // di dalam aplikasi untuk mengambil dan mengelola data inventaris.
+  // Inisialisasi format tanggal bahasa Indonesia.
+  await initializeDateFormatting('id_ID', null);
+
+  // Menjalankan aplikasi dengan Provider.
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(
-          create: (_) => BarangProvider(),
+          create: (context) => BarangProvider(),
         ),
       ],
       child: const InventarisApp(),
@@ -36,7 +38,7 @@ Future<void> main() async {
   );
 }
 
-/// Widget utama yang mengatur konfigurasi dan tampilan aplikasi.
+/// Widget utama aplikasi Inventaris Lab Komputer.
 class InventarisApp extends StatelessWidget {
   const InventarisApp({super.key});
 
@@ -46,7 +48,7 @@ class InventarisApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Inventaris Lab Komputer',
 
-      // Menjadikan halaman login sebagai halaman pertama aplikasi.
+      // Halaman pertama aplikasi.
       home: const LoginPage(),
     );
   }

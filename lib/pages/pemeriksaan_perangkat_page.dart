@@ -1,10 +1,15 @@
 
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
 import 'pemeriksaan_pc_page.dart';
 import 'rating_utils.dart';
 
-/// Halaman pemeriksaan untuk perangkat Keyboard.
-/// Konfigurasi pemeriksaan menggunakan halaman umum PemeriksaanPerangkatPage.
+/// =======================================================
+/// HALAMAN PEMERIKSAAN KEYBOARD
+/// =======================================================
+
 class PemeriksaanKeyboardPage extends StatelessWidget {
   final Map unit;
   final String gambar;
@@ -34,7 +39,10 @@ class PemeriksaanKeyboardPage extends StatelessWidget {
   }
 }
 
-/// Halaman pemeriksaan untuk perangkat Mouse.
+/// =======================================================
+/// HALAMAN PEMERIKSAAN MOUSE
+/// =======================================================
+
 class PemeriksaanMousePage extends StatelessWidget {
   final Map unit;
   final String gambar;
@@ -65,7 +73,10 @@ class PemeriksaanMousePage extends StatelessWidget {
   }
 }
 
-/// Halaman pemeriksaan untuk perangkat Monitor.
+/// =======================================================
+/// HALAMAN PEMERIKSAAN MONITOR
+/// =======================================================
+
 class PemeriksaanMonitorPage extends StatelessWidget {
   final Map unit;
   final String gambar;
@@ -99,8 +110,10 @@ class PemeriksaanMonitorPage extends StatelessWidget {
   }
 }
 
-/// Halaman pemeriksaan umum yang digunakan bersama oleh Keyboard,
-/// Mouse, dan Monitor. Daftar komponen disesuaikan dengan perangkat.
+/// =======================================================
+/// HALAMAN PEMERIKSAAN UMUM PERANGKAT
+/// =======================================================
+
 class PemeriksaanPerangkatPage extends StatefulWidget {
   final Map unit;
   final String gambar;
@@ -125,11 +138,16 @@ class PemeriksaanPerangkatPage extends StatefulWidget {
 class _PemeriksaanPerangkatPageState
     extends State<PemeriksaanPerangkatPage> {
 
-  // Menyimpan kondisi dan catatan untuk setiap komponen perangkat.
+  // Menyimpan kondisi setiap komponen.
   final Map<String, String> kondisi = {};
+
+  // Menyimpan catatan setiap komponen.
   final Map<String, TextEditingController> catatan = {};
 
-  // Pilihan kondisi yang tersedia dalam pemeriksaan perangkat.
+  // Status proses penyimpanan.
+  bool sedangMenyimpan = false;
+
+  // Pilihan kondisi komponen.
   final List<String> pilihanKondisi = [
     'Belum diperiksa',
     'Baik',
@@ -141,8 +159,6 @@ class _PemeriksaanPerangkatPageState
   void initState() {
     super.initState();
 
-    // Menginisialisasi kondisi awal dan controller catatan
-    // sesuai daftar komponen perangkat yang diterima.
     for (final item in widget.komponen) {
       kondisi[item] = 'Belum diperiksa';
       catatan[item] = TextEditingController();
@@ -151,14 +167,14 @@ class _PemeriksaanPerangkatPageState
 
   @override
   void dispose() {
-    // Melepaskan controller catatan ketika halaman ditutup.
     for (final controller in catatan.values) {
       controller.dispose();
     }
+
     super.dispose();
   }
 
-  // Menentukan warna berdasarkan kondisi komponen.
+  // Menentukan warna berdasarkan kondisi.
   Color warna(String value) {
     switch (value) {
       case 'Baik':
@@ -172,9 +188,126 @@ class _PemeriksaanPerangkatPageState
     }
   }
 
+  // Mengubah rating menjadi kondisi akhir perangkat.
+  String kondisiDariRating(int rating) {
+    if (rating == 5) {
+      return 'Baik';
+    } else if (rating >= 3) {
+      return 'Rusak Ringan';
+    } else {
+      return 'Rusak Berat';
+    }
+  }
+
+  // Menyimpan hasil pemeriksaan ke Firestore.
+  Future<void> simpanPemeriksaan(int rating) async {
+    final kode = widget.unit['kode'].toString();
+
+    final kondisiAkhir = kondisiDariRating(rating);
+
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+
+    final hasilKomponen = widget.komponen.map((item) {
+      return {
+        'nama': item,
+        'kondisi': kondisi[item],
+        'catatan': catatan[item]?.text.trim() ?? '',
+      };
+    }).toList();
+
+    final db = FirebaseFirestore.instance;
+
+    final batch = db.batch();
+
+    // Membuat dokumen riwayat pemeriksaan.
+    final riwayatRef = db.collection('pemeriksaan').doc();
+
+    batch.set(riwayatRef, {
+      'kode_barang': kode,
+      'kategori': widget.namaPerangkat,
+      'rating': rating,
+      'kondisi': kondisiAkhir,
+      'hasil_komponen': hasilKomponen,
+      'tanggal_pemeriksaan': FieldValue.serverTimestamp(),
+      'pemeriksa_uid': uid,
+    });
+
+    // Memperbarui data perangkat.
+    final barangRef = db.collection('barang').doc(kode);
+
+    batch.update(barangRef, {
+      'kondisi': kondisiAkhir,
+      'rating_terakhir': rating,
+      'diperiksa_pada': FieldValue.serverTimestamp(),
+      'diperiksa_oleh': uid,
+    });
+
+    // Menjalankan penyimpanan secara bersamaan.
+    await batch.commit();
+
+    // Memperbarui cache rating.
+    RatingUtils.simpan(kode, rating);
+  }
+
+  // Proses menyelesaikan pemeriksaan.
+  Future<void> selesaikanPemeriksaan() async {
+    if (sedangMenyimpan) return;
+
+    final hasil = RatingUtils.hitungRating(kondisi);
+
+    // Memastikan semua komponen sudah diperiksa.
+    if (hasil == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Periksa semua komponen sebelum menyelesaikan pemeriksaan.',
+          ),
+        ),
+      );
+
+      return;
+    }
+
+    setState(() {
+      sedangMenyimpan = true;
+    });
+
+    try {
+      await simpanPemeriksaan(hasil);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Pemeriksaan ${widget.namaPerangkat} berhasil disimpan. '
+                'Rating: $hasil/5 bintang.',
+          ),
+        ),
+      );
+
+      Navigator.pop(context, true);
+
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal menyimpan pemeriksaan: $e'),
+        ),
+      );
+
+    } finally {
+      if (mounted) {
+        setState(() {
+          sedangMenyimpan = false;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Mengambil kode unik unit yang sedang diperiksa.
     final kode = widget.unit['kode'] ?? widget.namaPerangkat;
 
     return Scaffold(
@@ -183,16 +316,19 @@ class _PemeriksaanPerangkatPageState
         backgroundColor: const Color(0xFF123B63),
         foregroundColor: Colors.white,
       ),
+
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Menampilkan gambar perangkat dengan efek LightSweep.
+
+          // GAMBAR PERANGKAT
           Card(
             elevation: 3,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
+
                   SizedBox(
                     height: 280,
                     width: double.infinity,
@@ -200,13 +336,24 @@ class _PemeriksaanPerangkatPageState
                       child: Image.network(
                         widget.gambar,
                         fit: BoxFit.contain,
-                        loadingBuilder: (context, child, progress) {
+
+                        loadingBuilder: (
+                            context,
+                            child,
+                            progress,
+                            ) {
                           if (progress == null) return child;
+
                           return const Center(
                             child: CircularProgressIndicator(),
                           );
                         },
-                        errorBuilder: (context, error, stackTrace) {
+
+                        errorBuilder: (
+                            context,
+                            error,
+                            stackTrace,
+                            ) {
                           return const Center(
                             child: Icon(
                               Icons.broken_image,
@@ -217,7 +364,9 @@ class _PemeriksaanPerangkatPageState
                       ),
                     ),
                   ),
+
                   const SizedBox(height: 8),
+
                   Text(
                     kode.toString(),
                     style: const TextStyle(
@@ -225,7 +374,10 @@ class _PemeriksaanPerangkatPageState
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  Text('Pemeriksaan ${widget.namaPerangkat}'),
+
+                  Text(
+                    'Pemeriksaan ${widget.namaPerangkat}',
+                  ),
                 ],
               ),
             ),
@@ -233,6 +385,7 @@ class _PemeriksaanPerangkatPageState
 
           const SizedBox(height: 16),
 
+          // JUDUL DAFTAR KOMPONEN
           const Text(
             'DAFTAR KOMPONEN',
             style: TextStyle(
@@ -240,65 +393,78 @@ class _PemeriksaanPerangkatPageState
               fontWeight: FontWeight.bold,
             ),
           ),
+
           const SizedBox(height: 10),
 
-          // Menampilkan komponen sesuai jenis perangkat.
+          // DAFTAR KOMPONEN
           ...widget.komponen.map((item) {
             return Card(
               child: ExpansionTile(
+
                 leading: Icon(
                   widget.ikon,
                   color: const Color(0xFF123B63),
                 ),
+
                 title: Text(
                   item,
                   style: const TextStyle(
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+
                 subtitle: Text(
                   kondisi[item]!,
                   style: TextStyle(
                     color: warna(kondisi[item]!),
                   ),
                 ),
+
                 children: [
                   Padding(
                     padding: const EdgeInsets.all(16),
+
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+
                         const Text('Kondisi komponen'),
+
                         const SizedBox(height: 8),
 
-                        // Dropdown untuk memilih kondisi setiap komponen.
                         DropdownButtonFormField<String>(
                           initialValue: kondisi[item],
                           isExpanded: true,
+
                           decoration: const InputDecoration(
                             border: OutlineInputBorder(),
                           ),
+
                           items: pilihanKondisi.map((value) {
                             return DropdownMenuItem<String>(
                               value: value,
                               child: Text(value),
                             );
                           }).toList(),
-                          onChanged: (value) {
+
+                          onChanged: sedangMenyimpan
+                              ? null
+                              : (value) {
                             if (value != null) {
-                              // Memperbarui kondisi dan tampilan halaman.
                               setState(() {
                                 kondisi[item] = value;
                               });
                             }
                           },
                         ),
+
                         const SizedBox(height: 12),
 
-                        // Kolom untuk menuliskan catatan pemeriksaan.
                         TextField(
                           controller: catatan[item],
+                          enabled: !sedangMenyimpan,
                           maxLines: 2,
+
                           decoration: const InputDecoration(
                             labelText: 'Catatan kerusakan',
                             hintText: 'Tuliskan hasil pemeriksaan...',
@@ -315,45 +481,29 @@ class _PemeriksaanPerangkatPageState
 
           const SizedBox(height: 16),
 
-          // Menyelesaikan pemeriksaan dan menyimpan hasil rating unit.
+          // TOMBOL SELESAI PEMERIKSAAN
           ElevatedButton.icon(
-            onPressed: () {
-              // Menghitung rating berdasarkan kondisi seluruh komponen.
-              final hasil = RatingUtils.hitungRating(kondisi);
+            onPressed: sedangMenyimpan
+                ? null
+                : selesaikanPemeriksaan,
 
-              // Mencegah penyelesaian jika masih ada komponen
-              // yang belum diperiksa.
-              if (hasil == null) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Periksa semua komponen sebelum menyelesaikan pemeriksaan.',
-                    ),
-                  ),
-                );
-                return;
-              }
+            icon: sedangMenyimpan
+                ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
+            )
+                : const Icon(Icons.check_circle),
 
-              // Menyimpan rating berdasarkan kode unik perangkat.
-              RatingUtils.simpan(
-                widget.unit['kode'].toString(),
-                hasil,
-              );
+            label: Text(
+              sedangMenyimpan
+                  ? 'Menyimpan Pemeriksaan...'
+                  : 'Selesai Pemeriksaan',
+            ),
 
-              // Memberikan informasi bahwa pemeriksaan telah selesai.
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    'Pemeriksaan ${widget.namaPerangkat} selesai. Rating: $hasil/5 bintang.',
-                  ),
-                ),
-              );
-
-              // Kembali ke halaman detail dengan tanda pemeriksaan selesai.
-              Navigator.pop(context, true);
-            },
-            icon: const Icon(Icons.check_circle),
-            label: const Text('Selesai Pemeriksaan'),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF123B63),
               foregroundColor: Colors.white,

@@ -1,26 +1,55 @@
 
-/// Model untuk satu unit barang inventaris.
-/// Menyimpan kode barang dan kondisi hasil pemeriksaan.
 class BarangUnit {
   final String kode;
   final String kondisi;
+  final int? ratingTerakhir;
+  final List<Map<String, dynamic>> hasilKomponen;
+  final DateTime? diperiksaPada;
+  final String? diperiksaOleh;
 
   BarangUnit({
     required this.kode,
     required this.kondisi,
+    this.ratingTerakhir,
+    this.hasilKomponen = const [],
+    this.diperiksaPada,
+    this.diperiksaOleh,
   });
 
-  /// Mengubah data JSON satu unit barang menjadi objek BarangUnit.
   factory BarangUnit.fromJson(Map<String, dynamic> json) {
+    final hasil = json['hasil_komponen'] as List<dynamic>? ?? [];
+
     return BarangUnit(
-      kode: json['kode'] ?? '',
-      kondisi: json['kondisi'] ?? 'Belum diperiksa',
+      kode: json['kode']?.toString() ?? '',
+      kondisi: json['kondisi']?.toString() ?? 'Belum diperiksa',
+      ratingTerakhir: json['rating_terakhir'] is num
+          ? (json['rating_terakhir'] as num).toInt()
+          : null,
+      hasilKomponen: hasil
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList(),
+      diperiksaPada: _parseDate(json['diperiksa_pada']),
+      diperiksaOleh: json['diperiksa_oleh']?.toString(),
     );
+  }
+
+  static DateTime? _parseDate(dynamic value) {
+    if (value == null) return null;
+
+    if (value is DateTime) return value;
+
+    // Mendukung Timestamp Firestore tanpa mengikat model
+    // langsung ke tipe Timestamp.
+    if (value is Map && value['_seconds'] is num) {
+      return DateTime.fromMillisecondsSinceEpoch(
+        (value['_seconds'] as num).toInt() * 1000,
+      );
+    }
+
+    return null;
   }
 }
 
-/// Model untuk kategori inventaris, seperti Komputer PC, Monitor,
-/// Keyboard, dan Mouse.
 class BarangModel {
   final String id;
   final String nama;
@@ -38,30 +67,30 @@ class BarangModel {
     required this.barang,
   });
 
-  /// Mengubah satu objek JSON kategori menjadi objek BarangModel.
-  /// Data unit di dalam kategori juga diubah menjadi BarangUnit.
   factory BarangModel.fromJson(Map<String, dynamic> json) {
     return BarangModel(
-      id: json['id'] ?? '',
-      nama: json['nama'] ?? '',
-      ikon: json['ikon'] ?? '',
-      gambar: json['gambar'] ?? '',
-      jumlah: json['jumlah'] ?? 0,
+      id: json['id']?.toString() ?? '',
+      nama: json['nama']?.toString() ?? '',
+      ikon: json['ikon']?.toString() ?? '',
+      gambar: json['gambar']?.toString() ?? '',
+      jumlah: (json['jumlah'] as num?)?.toInt() ?? 0,
       barang: (json['barang'] as List<dynamic>? ?? [])
-          .map((item) => BarangUnit.fromJson(
-        Map<String, dynamic>.from(item),
-      ))
+          .map(
+            (item) => BarangUnit.fromJson(
+          Map<String, dynamic>.from(item as Map),
+        ),
+      )
           .toList(),
     );
   }
 
-  /// Mengubah seluruh daftar kategori dari JSON menjadi
-  /// Daftar objek BarangModel untuk digunakan oleh aplikasi.
   static List<BarangModel> dariJson(Map<String, dynamic> json) {
-    return (json['kategori'] as List<dynamic>)
-        .map((item) => BarangModel.fromJson(
-      Map<String, dynamic>.from(item),
-    ))
+    return (json['kategori'] as List<dynamic>? ?? [])
+        .map(
+          (item) => BarangModel.fromJson(
+        Map<String, dynamic>.from(item as Map),
+      ),
+    )
         .toList();
   }
 }

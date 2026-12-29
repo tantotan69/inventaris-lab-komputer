@@ -1,63 +1,114 @@
 
-import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
 
 import '../models/barang_model.dart';
 
-/// Provider untuk mengambil dan mengelola data inventaris dari internet.
-/// ChangeNotifier digunakan agar UI dapat diperbarui ketika state berubah.
 class BarangProvider extends ChangeNotifier {
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
 
-  // Alamat JSON inventaris yang disimpan di GitHub Raw.
-  static const String urlInventaris =
-      'https://raw.githubusercontent.com/tantotan69/inventaris-lab-api/refs/heads/main/inventaris.json';
-
-  // Variabel untuk menyimpan data, status loading, dan pesan kesalahan.
   List<BarangModel> _daftarBarang = [];
   bool _isLoading = false;
   String? _error;
 
-  // Getter agar halaman UI dapat membaca state dari Provider.
   List<BarangModel> get daftarBarang => _daftarBarang;
   bool get isLoading => _isLoading;
   String? get error => _error;
 
-  /// Mengambil data inventaris dari GitHub Raw menggunakan HTTP GET.
   Future<void> fetchBarang() async {
-
-    // Mengaktifkan indikator loading dan menghapus pesan error sebelumnya.
     _isLoading = true;
     _error = null;
     notifyListeners();
 
     try {
-      // Mengirim permintaan HTTP ke alamat sumber data JSON.
-      final response = await http.get(Uri.parse(urlInventaris));
+      final kategoriSnapshot =
+      await _db.collection('kategori_barang').get();
 
-      // Memeriksa respons server sebelum memproses data.
-      if (response.statusCode == 200) {
+      final barangSnapshot =
+      await _db.collection('barang').get();
 
-        // Mengubah teks JSON menjadi objek Dart.
-        final data = jsonDecode(response.body);
+      final List<BarangModel> hasil = [];
 
-        // Mengubah data JSON menjadi daftar objek BarangModel.
-        _daftarBarang = BarangModel.dariJson(
-          Map<String, dynamic>.from(data),
-        );
-      } else {
-        // Menampilkan kesalahan jika server tidak memberikan respons sukses.
-        throw Exception(
-          'Gagal mengambil data. Status: ${response.statusCode}',
+      for (final kategoriDoc in kategoriSnapshot.docs) {
+        final dataKategori = kategoriDoc.data();
+        final idKategori = kategoriDoc.id;
+
+        final unitKategori = barangSnapshot.docs
+            .where((doc) {
+          final data = doc.data();
+          return data['kategori']?.toString() == idKategori;
+        })
+            .map((doc) {
+          final data = doc.data();
+
+          // Menggunakan ID dokumen jika field kode kosong.
+          final kode = data['kode']?.toString().isNotEmpty == true
+              ? data['kode'].toString()
+              : doc.id;
+
+          return BarangUnit(
+            kode: kode,
+            kondisi: data['kondisi']?.toString() ??
+                'Belum diperiksa',
+
+            // Membaca rating terakhir dari Firestore.
+            ratingTerakhir:
+            data['rating_terakhir'] is num
+                ? (data['rating_terakhir'] as num).toInt()
+                : null,
+
+            // Membaca detail pemeriksaan terakhir.
+            hasilKomponen:
+            (data['hasil_komponen'] as List<dynamic>? ?? [])
+                .map(
+                  (item) => Map<String, dynamic>.from(
+                item as Map,
+              ),
+            )
+                .toList(),
+
+            diperiksaPada:
+            _toDateTime(data['diperiksa_pada']),
+
+            diperiksaOleh:
+            data['diperiksa_oleh']?.toString(),
+          );
+        })
+            .toList();
+
+        hasil.add(
+          BarangModel(
+            id: idKategori,
+            nama: dataKategori['nama']?.toString() ?? '',
+            ikon: dataKategori['ikon']?.toString() ?? '',
+            gambar: dataKategori['gambar']?.toString() ?? '',
+            jumlah: unitKategori.length,
+            barang: unitKategori,
+          ),
         );
       }
-    } catch (e) {
-      // Menyimpan pesan kesalahan jika proses pengambilan atau parsing gagal.
+
+      _daftarBarang = hasil;
+    } catch (e, stackTrace) {
+      debugPrint('Gagal memuat inventaris: $e');
+      debugPrintStack(stackTrace: stackTrace);
+
       _error = 'Gagal memuat data inventaris: $e';
     } finally {
-      // Mengakhiri loading dan memberi tahu UI bahwa state telah berubah.
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  DateTime? _toDateTime(dynamic value) {
+    if (value is Timestamp) {
+      return value.toDate();
+    }
+
+    if (value is DateTime) {
+      return value;
+    }
+
+    return null;
   }
 }

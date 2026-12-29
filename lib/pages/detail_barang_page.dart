@@ -1,11 +1,12 @@
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../models/barang_model.dart';
+import '../providers/barang_provider.dart';
 import 'pemeriksaan_pc_page.dart';
 import 'pemeriksaan_perangkat_page.dart';
-import 'rating_utils.dart';
 
-/// Halaman untuk menampilkan detail kategori dan daftar unit barang.
-/// Pengguna dapat memilih unit untuk melakukan pemeriksaan perangkat.
 class DetailBarangPage extends StatefulWidget {
   final Map<String, dynamic> barang;
 
@@ -19,8 +20,72 @@ class DetailBarangPage extends StatefulWidget {
 }
 
 class _DetailBarangPageState extends State<DetailBarangPage> {
+  // Data unit yang sedang ditampilkan pada halaman detail.
+  // Data ini diperbarui kembali setelah pemeriksaan selesai.
+  late List<Map<String, dynamic>> _daftarUnit;
 
-  // Menentukan warna label berdasarkan kondisi perangkat.
+  @override
+  void initState() {
+    super.initState();
+
+    _daftarUnit = (widget.barang['barang'] as List<dynamic>? ?? [])
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .toList();
+  }
+
+  // ======================================================
+  // MENGUBAH DATA MODEL UNIT MENJADI MAP
+  // ======================================================
+  // Digunakan ketika data terbaru diambil kembali dari Provider.
+  Map<String, dynamic> _unitToMap(BarangUnit unit) {
+    return {
+      'kode': unit.kode,
+      'kondisi': unit.kondisi,
+      'rating_terakhir': unit.ratingTerakhir,
+      'hasil_komponen': unit.hasilKomponen,
+      'diperiksa_pada': unit.diperiksaPada,
+      'diperiksa_oleh': unit.diperiksaOleh,
+    };
+  }
+
+  // ======================================================
+  // MEMUAT ULANG DATA UNIT SETELAH PEMERIKSAAN
+  // ======================================================
+  // Halaman pemeriksaan mengembalikan nilai true jika berhasil.
+  // Provider kemudian mengambil data terbaru dari Firestore.
+  Future<void> _muatUlangUnit(String kode) async {
+    final provider = context.read<BarangProvider>();
+
+    await provider.fetchBarang();
+
+    if (!mounted) return;
+
+    // Mencari kategori yang sedang dibuka.
+    for (final kategori in provider.daftarBarang) {
+      if (kategori.id != widget.barang['id']) continue;
+
+      // Mencari unit berdasarkan kode unik.
+      for (final unit in kategori.barang) {
+        if (unit.kode == kode) {
+          final index = _daftarUnit.indexWhere(
+                (item) => item['kode']?.toString() == kode,
+          );
+
+          if (index != -1) {
+            setState(() {
+              _daftarUnit[index] = _unitToMap(unit);
+            });
+          }
+
+          return;
+        }
+      }
+    }
+  }
+
+  // ======================================================
+  // WARNA LABEL KONDISI
+  // ======================================================
   Color warnaKondisi(String kondisi) {
     switch (kondisi) {
       case 'Baik':
@@ -34,28 +99,15 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
     }
   }
 
-  // Menentukan kondisi perangkat berdasarkan hasil rating pemeriksaan terbaru.
-  // Jika belum ada rating, kondisi awal dari data JSON tetap digunakan.
-  String kondisiDariRating(int? rating, String kondisiAwal) {
-    if (rating == null) {
-      return kondisiAwal;
-    }
-
-    if (rating == 5) {
-      return 'Baik';
-    } else if (rating >= 3) {
-      return 'Rusak Ringan';
-    } else {
-      return 'Rusak Berat';
-    }
-  }
-
-  // Memilih halaman pemeriksaan sesuai jenis kategori perangkat.
-  // Keyboard, Mouse, Monitor, dan PC memiliki halaman pemeriksaan masing-masing.
+  // ======================================================
+  // MENENTUKAN HALAMAN PEMERIKSAAN BERDASARKAN KATEGORI
+  // ======================================================
   Widget halamanPemeriksaan(Map unit) {
     final nama =
     (widget.barang['nama'] ?? '').toString().toLowerCase();
-    final gambar = (widget.barang['gambar'] ?? '').toString();
+
+    final gambar =
+    (widget.barang['gambar'] ?? '').toString();
 
     if (nama.contains('keyboard')) {
       return PemeriksaanKeyboardPage(
@@ -78,16 +130,61 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
       );
     }
 
-    return PemeriksaanPcPage(
-      unit: Map<String, dynamic>.from(unit),
+    if (nama.contains('webcam')) {
+      return PemeriksaanPerangkatPage(
+        unit: unit,
+        gambar: gambar,
+        namaPerangkat: 'Webcam',
+        ikon: Icons.camera_alt,
+        komponen: [
+          'Kondisi fisik webcam',
+          'Kondisi lensa kamera',
+          'Kualitas gambar',
+          'Sensor kamera',
+          'Kabel USB',
+          'Konektor USB',
+          'Mikrofon (jika tersedia)',
+          'Dudukan atau penjepit webcam',
+        ],
+      );
+    }
+
+    if (nama.contains('server') ||
+        nama.contains('komputer') ||
+        nama.contains('pc')) {
+      return PemeriksaanPcPage(
+        unit: Map<String, dynamic>.from(unit),
+      );
+    }
+
+    return PemeriksaanPerangkatPage(
+      unit: unit,
+      gambar: gambar,
+      namaPerangkat: widget.barang['nama'] ?? 'Perangkat',
+      ikon: Icons.devices_other,
+      komponen: [
+        'Kondisi fisik perangkat',
+        'Kondisi kabel dan konektor',
+        'Fungsi perangkat',
+      ],
     );
+  }
+
+  // ======================================================
+  // MEMBACA RATING DARI FIRESTORE
+  // ======================================================
+  int? _ambilRating(Map unit) {
+    final nilai = unit['rating_terakhir'];
+
+    if (nilai is num) {
+      return nilai.toInt();
+    }
+
+    return null;
   }
 
   @override
   Widget build(BuildContext context) {
-    // Mengambil daftar unit dari kategori barang yang dipilih.
-    final List daftarUnit = widget.barang['barang'] ?? [];
-
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.barang['nama'] ?? 'Detail Barang'),
@@ -97,7 +194,6 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Menampilkan informasi kategori dan jumlah seluruh unit.
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -124,29 +220,23 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
             ),
           ),
 
-          // Menampilkan seluruh unit dalam bentuk daftar.
           Expanded(
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: daftarUnit.length,
+              itemCount: _daftarUnit.length,
               separatorBuilder: (context, index) =>
               const SizedBox(height: 8),
               itemBuilder: (context, index) {
-                final unit = daftarUnit[index];
+                final unit = _daftarUnit[index];
 
-                // Mengambil rating hasil pemeriksaan berdasarkan kode unit.
-                final rating =
-                RatingUtils.ambil(unit['kode'].toString());
+                final kode = unit['kode']?.toString() ?? '';
+                final rating = _ambilRating(unit);
 
-                // Menggunakan kondisi awal jika unit belum diperiksa.
-                final kondisiAwal =
-                    unit['kondisi'] ?? 'Belum diperiksa';
+                final kondisi =
+                    unit['kondisi']?.toString() ??
+                        'Belum diperiksa';
 
-                // Menyesuaikan label kondisi dengan hasil rating terbaru.
-                final kondisi = kondisiDariRating(
-                  rating,
-                  kondisiAwal,
-                );
+                final warna = warnaKondisi(kondisi);
 
                 return Card(
                   child: ListTile(
@@ -155,17 +245,17 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
                       color: Colors.green,
                     ),
                     title: Text(
-                      unit['kode'] ?? '',
+                      kode,
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                       ),
                     ),
+
+                    // Bintang hanya ditampilkan jika rating tersedia.
                     subtitle: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text('Ketuk untuk pemeriksaan'),
-
-                        // Menampilkan lima bintang jika unit sudah diperiksa.
                         if (rating != null)
                           Row(
                             children: [
@@ -186,29 +276,27 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
                       ],
                     ),
 
-                    // Menampilkan status kondisi dengan warna yang sesuai.
                     trailing: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: warnaKondisi(kondisi)
-                            .withValues(alpha: 0.12),
+                        color: warna.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
                         kondisi,
                         style: TextStyle(
-                          color: warnaKondisi(kondisi),
+                          color: warna,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                     ),
 
+                    // Membuka halaman pemeriksaan unit.
                     onTap: () async {
-                      // Membuka halaman pemeriksaan sesuai jenis perangkat.
-                      final hasil = await Navigator.push(
+                      final hasil = await Navigator.push<bool>(
                         context,
                         MaterialPageRoute(
                           builder: (context) =>
@@ -216,9 +304,9 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
                         ),
                       );
 
-                      // Memperbarui tampilan setelah pemeriksaan berhasil diselesaikan.
+                      // Jika pemeriksaan berhasil, ambil data terbaru.
                       if (hasil == true && mounted) {
-                        setState(() {});
+                        await _muatUlangUnit(kode);
                       }
                     },
                   ),

@@ -1,52 +1,139 @@
 
-/// Kumpulan fungsi untuk menghitung dan mengelola rating
-/// berdasarkan hasil pemeriksaan kondisi perangkat.
+// ======================================================
+// RATING UTILS - SISTEM PENILAIAN KONDISI INVENTARIS
+// ======================================================
+//
+// Fungsi utama:
+// 1. Memvalidasi hasil pemeriksaan komponen.
+// 2. Menghitung rating berdasarkan kondisi terburuk.
+// 3. Menyediakan fungsi penyimpanan rating sementara
+//    untuk kompatibilitas dengan halaman lama.
+//
+// METODE PENILAIAN:
+// - Semua komponen Baik       = Rating 5
+// - Ada Rusak Ringan          = Rating 3
+// - Ada Rusak Berat           = Rating 1
+//
+// CATATAN:
+// Sistem ini menggunakan kondisi terburuk, bukan rata-rata.
+// Dengan demikian, kerusakan berat tidak dapat tertutupi
+// oleh banyaknya komponen yang masih dalam kondisi baik.
+// ======================================================
+
 class RatingUtils {
 
-  // Menyimpan rating setiap unit berdasarkan kode barang.
-  // Penyimpanan ini hanya berlaku selama aplikasi berjalan.
+  // ======================================================
+  // 1. PENYIMPANAN RATING SEMENTARA
+  // ======================================================
+
   static final Map<String, int> ratingUnit = {};
 
-  /// Menghitung rating berdasarkan kondisi seluruh komponen perangkat.
-  /// Hasil akhir berupa nilai 1 sampai 5.
+
+  // ======================================================
+  // 2. MENGHITUNG RATING BERDASARKAN KONDISI TERBURUK
+  // ======================================================
+
+  /// Menghitung rating akhir dari seluruh komponen perangkat.
+  ///
+  /// Parameter:
+  /// kondisi = Map berisi nama komponen dan kondisi pemeriksaan.
+  ///
+  /// Contoh:
+  /// {
+  ///   'Processor': 'Baik',
+  ///   'RAM': 'Baik',
+  ///   'Harddisk / SSD': 'Rusak Berat'
+  /// }
+  ///
+  /// Hasil:
+  /// 5 = Baik
+  /// 3 = Rusak Ringan
+  /// 1 = Rusak Berat
+  ///
+  /// Menghasilkan null jika:
+  /// - Data kosong.
+  /// - Masih ada komponen belum diperiksa.
+  /// - Ada nilai kondisi yang tidak dikenal.
   static int? hitungRating(Map<String, String> kondisi) {
 
-    // Rating belum dapat dihitung jika data kosong
-    // atau masih ada komponen yang belum diperiksa.
-    if (kondisi.isEmpty ||
-        kondisi.values.any((value) => value == 'Belum diperiksa')) {
+    // Validasi pertama: harus ada komponen yang diperiksa.
+    if (kondisi.isEmpty) {
       return null;
     }
 
-    int total = 0;
+    // Variabel penanda untuk mengetahui apakah terdapat
+    // minimal satu komponen dengan kerusakan ringan.
+    bool adaRusakRingan = false;
 
-    // Memberikan nilai untuk setiap kondisi komponen.
+
+    // Memeriksa kondisi setiap komponen.
     for (final value in kondisi.values) {
-      switch (value) {
-        case 'Baik':
-          total += 5;
-          break;
-        case 'Rusak Ringan':
-          total += 3;
-          break;
-        case 'Rusak Berat':
-          total += 1;
-          break;
+
+      // Pemeriksaan harus lengkap sebelum rating dihitung.
+      if (value == 'Belum diperiksa') {
+        return null;
+      }
+
+      // Jika terdapat satu saja kerusakan berat,
+      // kondisi keseluruhan langsung dikategorikan Rusak Berat.
+      //
+      // Tidak perlu menghitung komponen lainnya karena
+      // kerusakan berat memiliki prioritas tertinggi.
+      if (value == 'Rusak Berat') {
+        return 1;
+      }
+
+      // Jika ditemukan kerusakan ringan, tandai dahulu.
+      //
+      // Pemeriksaan tetap dilanjutkan untuk memastikan
+      // tidak ada komponen lain yang mengalami kerusakan berat.
+      if (value == 'Rusak Ringan') {
+        adaRusakRingan = true;
+      }
+
+      // Mencegah kondisi yang tidak dikenal menghasilkan
+      // rating yang keliru.
+      if (value != 'Baik' && value != 'Rusak Ringan') {
+        return null;
       }
     }
 
-    // Menghitung rata-rata, membulatkan hasil,
-    // dan membatasi nilai rating antara 1 sampai 5.
-    return (total / kondisi.length).round().clamp(1, 5);
+
+    // Jika tidak ada kerusakan berat tetapi terdapat
+    // minimal satu kerusakan ringan, hasilnya Rusak Ringan.
+    if (adaRusakRingan) {
+      return 3;
+    }
+
+    // Jika seluruh komponen sudah diperiksa dan semuanya baik,
+    // perangkat mendapatkan rating tertinggi.
+    return 5;
   }
 
-  // Menyimpan hasil rating berdasarkan kode unit perangkat.
+
+  // ======================================================
+  // 3. MENYIMPAN RATING SEMENTARA
+  // ======================================================
+
+  /// Menyimpan rating berdasarkan kode unit.
+  ///
+  /// Fungsi ini masih dipertahankan untuk mendukung
+  /// bagian aplikasi lama yang belum dimigrasikan.
+  ///
+  /// Penyimpanan permanen dilakukan melalui Firestore.
   static void simpan(String kode, int rating) {
     ratingUnit[kode] = rating;
   }
 
-  // Mengambil rating yang tersimpan berdasarkan kode unit.
-  // Menghasilkan null jika unit belum memiliki rating.
+
+  // ======================================================
+  // 4. MENGAMBIL RATING SEMENTARA
+  // ======================================================
+
+  /// Mengambil rating berdasarkan kode unit.
+  ///
+  /// Menghasilkan null jika rating tidak ditemukan
+  /// di penyimpanan sementara.
   static int? ambil(String kode) {
     return ratingUnit[kode];
   }
