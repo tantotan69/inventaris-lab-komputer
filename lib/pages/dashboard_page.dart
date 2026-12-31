@@ -1,17 +1,17 @@
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+
 import 'laporan_inventaris_page.dart';
 import 'daftar_barang_page.dart';
 import 'riwayat_pemeriksaan_page.dart';
 
-
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
 
+  // Palet warna utama aplikasi.
   static const Color navy = Color(0xFF142E4E);
   static const Color navyLight = Color(0xFF203F62);
   static const Color green = Color(0xFF16A078);
@@ -19,20 +19,17 @@ class DashboardPage extends StatelessWidget {
   static const Color textDark = Color(0xFF1E293B);
   static const Color textGrey = Color(0xFF64748B);
 
-  // LOGOUT FIREBASE
+  // Mengakhiri sesi Firebase dan mengembalikan pengguna ke halaman login.
   Future<void> logout(BuildContext context) async {
     await FirebaseAuth.instance.signOut();
 
+    // Pastikan widget masih aktif sebelum menggunakan context.
     if (!context.mounted) return;
 
-    Navigator.pushNamedAndRemoveUntil(
-      context,
-      '/',
-          (route) => false,
-    );
+    Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
   }
 
-  // FORMAT TANGGAL INDONESIA TANPA INTL
+  // Mengubah Timestamp Firestore menjadi format tanggal Indonesia.
   String formatTanggal(dynamic timestamp) {
     if (timestamp is! Timestamp) {
       return 'Waktu belum tersedia';
@@ -66,10 +63,14 @@ class DashboardPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Mengambil pengguna yang sedang login melalui Firebase Authentication.
     final user = FirebaseAuth.instance.currentUser;
 
-    final namaPengguna =
-    user?.displayName?.trim().isNotEmpty == true
+    // Prioritas nama pengguna:
+    // 1. Display name Firebase.
+    // 2. Bagian email sebelum karakter @.
+    // 3. Administrator jika data pengguna tidak tersedia.
+    final namaPengguna = user?.displayName?.trim().isNotEmpty == true
         ? user!.displayName!
         : user?.email?.split('@').first ?? 'Administrator';
 
@@ -104,11 +105,12 @@ class DashboardPage extends StatelessWidget {
         ],
       ),
 
+      // StreamBuilder memperbarui dashboard otomatis ketika data barang
+      // pada koleksi Firestore berubah.
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance
-            .collection('barang')
-            .snapshots(),
+        stream: FirebaseFirestore.instance.collection('barang').snapshots(),
         builder: (context, snapshot) {
+          // Menampilkan informasi jika pengambilan data gagal.
           if (snapshot.hasError) {
             return Center(
               child: Padding(
@@ -121,14 +123,14 @@ class DashboardPage extends StatelessWidget {
             );
           }
 
+          // Menampilkan indikator selama data sedang dimuat.
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(color: green),
-            );
+            return const Center(child: CircularProgressIndicator(color: green));
           }
 
           final docs = snapshot.data?.docs ?? [];
 
+          // Menghitung jumlah barang berdasarkan kondisi pemeriksaan.
           final int total = docs.length;
           int baik = 0;
           int ringan = 0;
@@ -136,8 +138,7 @@ class DashboardPage extends StatelessWidget {
           int belum = 0;
 
           for (final doc in docs) {
-            final kondisi =
-                doc.data()['kondisi'] ?? 'Belum diperiksa';
+            final kondisi = doc.data()['kondisi'] ?? 'Belum diperiksa';
 
             switch (kondisi) {
               case 'Baik':
@@ -154,18 +155,22 @@ class DashboardPage extends StatelessWidget {
             }
           }
 
+          // Barang yang sudah diperiksa adalah total dikurangi
+          // barang yang belum diperiksa.
           final sudahDiperiksa = total - belum;
-          final persentase =
-          total == 0 ? 0.0 : sudahDiperiksa / total;
 
+          // Mencegah pembagian dengan nol ketika inventaris masih kosong.
+          final persentase = total == 0 ? 0.0 : sudahDiperiksa / total;
+
+          // LayoutBuilder menyesuaikan susunan dashboard berdasarkan
+          // lebar dan tinggi layar perangkat.
           return LayoutBuilder(
             builder: (context, constraints) {
               final lebar = constraints.maxWidth;
               final tinggi = constraints.maxHeight;
 
               // Mendeteksi layar landscape yang pendek.
-              final landscapePendek =
-                  lebar > tinggi && tinggi < 550;
+              final landscapePendek = lebar > tinggi && tinggi < 550;
 
               final desktop = lebar >= 1000 && !landscapePendek;
               final tablet = lebar >= 600 && !landscapePendek;
@@ -192,17 +197,12 @@ class DashboardPage extends StatelessWidget {
                 padding: EdgeInsets.all(padding),
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: 1150,
-                    ),
+                    constraints: const BoxConstraints(maxWidth: 1150),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // HEADER SAMBUTAN
-                        _buildWelcome(
-                          namaPengguna,
-                          desktop,
-                        ),
+                        _buildWelcome(namaPengguna, desktop),
 
                         const SizedBox(height: 28),
 
@@ -218,8 +218,7 @@ class DashboardPage extends StatelessWidget {
                         GridView.count(
                           crossAxisCount: jumlahKolom,
                           shrinkWrap: true,
-                          physics:
-                          const NeverScrollableScrollPhysics(),
+                          physics: const NeverScrollableScrollPhysics(),
                           crossAxisSpacing: 14,
                           mainAxisSpacing: 14,
                           childAspectRatio: rasioKartu,
@@ -258,10 +257,11 @@ class DashboardPage extends StatelessWidget {
                         const SizedBox(height: 14),
 
                         // KONDISI DAN PROGRES
+                        // Desktop menggunakan dua kartu berdampingan.
+                        // Tablet dan ponsel menampilkan kartu secara vertikal.
                         if (desktop)
                           Row(
-                            crossAxisAlignment:
-                            CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(
                                 flex: 5,
@@ -288,13 +288,7 @@ class DashboardPage extends StatelessWidget {
                         else
                           Column(
                             children: [
-                              _conditionCard(
-                                total,
-                                baik,
-                                ringan,
-                                berat,
-                                belum,
-                              ),
+                              _conditionCard(total, baik, ringan, berat, belum),
                               const SizedBox(height: 14),
                               _progressCard(
                                 total,
@@ -318,34 +312,35 @@ class DashboardPage extends StatelessWidget {
                         GridView.count(
                           crossAxisCount: tablet ? 2 : 1,
                           shrinkWrap: true,
-                          physics:
-                          const NeverScrollableScrollPhysics(),
+                          physics: const NeverScrollableScrollPhysics(),
                           crossAxisSpacing: 14,
                           mainAxisSpacing: 14,
                           childAspectRatio: tablet ? 2.7 : 3.2,
                           children: [
+                            // Navigasi menuju daftar barang.
                             _menuCard(
                               context,
                               title: 'Daftar Barang',
                               subtitle:
-                              'Lihat dan periksa perangkat inventaris.',
+                                  'Lihat dan periksa perangkat inventaris.',
                               icon: Icons.devices_rounded,
                               color: const Color(0xFF2563EB),
                               onTap: () {
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (_) =>
-                                    const DaftarBarangPage(),
+                                    builder: (_) => const DaftarBarangPage(),
                                   ),
                                 );
                               },
                             ),
+
+                            // Navigasi menuju riwayat pemeriksaan.
                             _menuCard(
                               context,
                               title: 'Riwayat Pemeriksaan',
                               subtitle:
-                              'Lihat seluruh hasil pemeriksaan perangkat.',
+                                  'Lihat seluruh hasil pemeriksaan perangkat.',
                               icon: Icons.history_rounded,
                               color: green,
                               onTap: () {
@@ -353,22 +348,26 @@ class DashboardPage extends StatelessWidget {
                                   context,
                                   MaterialPageRoute(
                                     builder: (_) =>
-                                    const RiwayatPemeriksaanPage(),
+                                        const RiwayatPemeriksaanPage(),
                                   ),
                                 );
                               },
                             ),
+
+                            // Navigasi menuju laporan inventaris PDF.
                             _menuCard(
                               context,
                               title: 'Laporan Inventaris',
-                              subtitle: 'Buat dan cetak laporan inventaris PDF.',
+                              subtitle:
+                                  'Buat dan cetak laporan inventaris PDF.',
                               icon: Icons.picture_as_pdf_rounded,
                               color: const Color(0xFFDC2626),
                               onTap: () {
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (_) => const LaporanInventarisPage(),
+                                    builder: (_) =>
+                                        const LaporanInventarisPage(),
                                   ),
                                 );
                               },
@@ -412,10 +411,7 @@ class DashboardPage extends StatelessWidget {
                               SizedBox(height: 3),
                               Text(
                                 'SMA IKIP VETERAN III TAMBAKROMO',
-                                style: TextStyle(
-                                  color: textGrey,
-                                  fontSize: 10,
-                                ),
+                                style: TextStyle(color: textGrey, fontSize: 10),
                               ),
                             ],
                           ),
@@ -518,10 +514,11 @@ class DashboardPage extends StatelessWidget {
               color: Colors.white.withValues(alpha: 0.10),
               shape: BoxShape.circle,
             ),
-            child: Icon(
-              Icons.computer_rounded,
-              size: desktop ? 75 : 52,
-              color: const Color(0xFF9FE8CF),
+            child: Image.asset(
+              'assets/images/ilc_logo.png',
+              width: desktop ? 75 : 82,
+              height: desktop ? 75 : 82,
+              fit: BoxFit.contain,
             ),
           ),
         ],
@@ -543,33 +540,25 @@ class DashboardPage extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        Text(
-          subtitle,
-          style: const TextStyle(
-            color: textGrey,
-            fontSize: 12,
-          ),
-        ),
+        Text(subtitle, style: const TextStyle(color: textGrey, fontSize: 12)),
       ],
     );
   }
 
   // KARTU STATISTIK
   Widget _statCard(
-      String title,
-      int value,
-      IconData icon,
-      Color color,
-      String subtitle,
-      ) {
+    String title,
+    int value,
+    IconData icon,
+    Color color,
+    String subtitle,
+  ) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.blue.shade100,
         borderRadius: BorderRadius.circular(17),
-        border: Border.all(
-          color: const Color(0xFFE8EDF3),
-        ),
+        border: Border.all(color: const Color(0xFFE8EDF3)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.025),
@@ -604,11 +593,7 @@ class DashboardPage extends StatelessWidget {
                   color: color.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(9),
                 ),
-                child: Icon(
-                  icon,
-                  color: color,
-                  size: 18,
-                ),
+                child: Icon(icon, color: color, size: 18),
               ),
             ],
           ),
@@ -626,10 +611,7 @@ class DashboardPage extends StatelessWidget {
             subtitle,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: textGrey,
-              fontSize: 9,
-            ),
+            style: const TextStyle(color: textGrey, fontSize: 9),
           ),
         ],
       ),
@@ -637,13 +619,8 @@ class DashboardPage extends StatelessWidget {
   }
 
   // KARTU DIAGRAM KONDISI
-  Widget _conditionCard(
-      int total,
-      int baik,
-      int ringan,
-      int berat,
-      int belum,
-      ) {
+  Widget _conditionCard(int total, int baik, int ringan, int berat, int belum) {
+    // Menyiapkan data dan warna untuk setiap kategori kondisi.
     final data = [
       _ChartPart('Baik', baik, green),
       _ChartPart('Rusak Ringan', ringan, const Color(0xFFF59E0B)),
@@ -657,9 +634,7 @@ class DashboardPage extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.blue.shade100,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: const Color(0xFFE8EDF3),
-        ),
+        border: Border.all(color: const Color(0xFFE8EDF3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -681,6 +656,7 @@ class DashboardPage extends StatelessWidget {
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
+                    // CustomPainter menggambar diagram donat.
                     CustomPaint(
                       size: const Size(120, 120),
                       painter: _DonutPainter(
@@ -688,6 +664,8 @@ class DashboardPage extends StatelessWidget {
                         colors: data.map((e) => e.color).toList(),
                       ),
                     ),
+
+                    // Angka total ditampilkan di tengah diagram.
                     Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -701,10 +679,7 @@ class DashboardPage extends StatelessWidget {
                         ),
                         const Text(
                           'Unit',
-                          style: TextStyle(
-                            color: textGrey,
-                            fontSize: 11,
-                          ),
+                          style: TextStyle(color: textGrey, fontSize: 11),
                         ),
                       ],
                     ),
@@ -759,21 +734,14 @@ class DashboardPage extends StatelessWidget {
   }
 
   // KARTU PROGRES PEMERIKSAAN
-  Widget _progressCard(
-      int total,
-      int diperiksa,
-      int belum,
-      double progress,
-      ) {
+  Widget _progressCard(int total, int diperiksa, int belum, double progress) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.blue.shade100,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: const Color(0xFFE8EDF3),
-        ),
+        border: Border.all(color: const Color(0xFFE8EDF3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -801,14 +769,13 @@ class DashboardPage extends StatelessWidget {
               const Spacer(),
               Text(
                 '$diperiksa dari $total unit',
-                style: const TextStyle(
-                  color: textGrey,
-                  fontSize: 11,
-                ),
+                style: const TextStyle(color: textGrey, fontSize: 11),
               ),
             ],
           ),
           const SizedBox(height: 12),
+
+          // Nilai progress menggunakan rentang 0.0 sampai 1.0.
           ClipRRect(
             borderRadius: BorderRadius.circular(20),
             child: LinearProgressIndicator(
@@ -830,10 +797,7 @@ class DashboardPage extends StatelessWidget {
               const Expanded(
                 child: Text(
                   'Menunggu pemeriksaan',
-                  style: TextStyle(
-                    color: textGrey,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: textGrey, fontSize: 12),
                 ),
               ),
               Text(
@@ -853,13 +817,13 @@ class DashboardPage extends StatelessWidget {
 
   // KARTU MENU NAVIGASI
   Widget _menuCard(
-      BuildContext context, {
-        required String title,
-        required String subtitle,
-        required IconData icon,
-        required Color color,
-        required VoidCallback onTap,
-      }) {
+    BuildContext context, {
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(17),
@@ -870,9 +834,7 @@ class DashboardPage extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(17),
-            border: Border.all(
-              color: const Color(0xFFE8EDF3),
-            ),
+            border: Border.all(color: const Color(0xFFE8EDF3)),
           ),
           child: Row(
             children: [
@@ -882,11 +844,7 @@ class DashboardPage extends StatelessWidget {
                   color: color.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(13),
                 ),
-                child: Icon(
-                  icon,
-                  color: color,
-                  size: 25,
-                ),
+                child: Icon(icon, color: color, size: 25),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -905,10 +863,7 @@ class DashboardPage extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       subtitle,
-                      style: const TextStyle(
-                        color: textGrey,
-                        fontSize: 11,
-                      ),
+                      style: const TextStyle(color: textGrey, fontSize: 11),
                     ),
                   ],
                 ),
@@ -927,20 +882,16 @@ class DashboardPage extends StatelessWidget {
 
   // AKTIVITAS PEMERIKSAAN TERAKHIR
   Widget _latestActivity() {
+    // Mengambil satu dokumen pemeriksaan dengan tanggal terbaru.
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: FirebaseFirestore.instance
           .collection('pemeriksaan')
-          .orderBy(
-        'tanggal_pemeriksaan',
-        descending: true,
-      )
+          .orderBy('tanggal_pemeriksaan', descending: true)
           .limit(1)
           .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return _activityEmpty(
-            'Aktivitas tidak dapat dimuat.',
-          );
+          return _activityEmpty('Aktivitas tidak dapat dimuat.');
         }
 
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -954,14 +905,14 @@ class DashboardPage extends StatelessWidget {
 
         final docs = snapshot.data?.docs ?? [];
 
+        // Menampilkan informasi jika belum ada pemeriksaan.
         if (docs.isEmpty) {
-          return _activityEmpty(
-            'Belum ada aktivitas pemeriksaan.',
-          );
+          return _activityEmpty('Belum ada aktivitas pemeriksaan.');
         }
 
         final data = docs.first.data();
 
+        // Membaca informasi aktivitas terakhir dari Firestore.
         final kode = data['kode_barang'] ?? '-';
         final kategori = data['kategori'] ?? '-';
         final kondisi = data['kondisi'] ?? '-';
@@ -973,9 +924,7 @@ class DashboardPage extends StatelessWidget {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(17),
-            border: Border.all(
-              color: const Color(0xFFE8EDF3),
-            ),
+            border: Border.all(color: const Color(0xFFE8EDF3)),
           ),
           child: Row(
             children: [
@@ -1007,18 +956,12 @@ class DashboardPage extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       kategori.toString(),
-                      style: const TextStyle(
-                        color: textGrey,
-                        fontSize: 12,
-                      ),
+                      style: const TextStyle(color: textGrey, fontSize: 12),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       formatTanggal(data['tanggal_pemeriksaan']),
-                      style: const TextStyle(
-                        color: textGrey,
-                        fontSize: 10,
-                      ),
+                      style: const TextStyle(color: textGrey, fontSize: 10),
                     ),
                   ],
                 ),
@@ -1062,6 +1005,7 @@ class DashboardPage extends StatelessWidget {
     );
   }
 
+  // Tampilan pengganti ketika aktivitas kosong atau tidak tersedia.
   Widget _activityEmpty(String message) {
     return Container(
       width: double.infinity,
@@ -1069,24 +1013,16 @@ class DashboardPage extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(17),
-        border: Border.all(
-          color: const Color(0xFFE8EDF3),
-        ),
+        border: Border.all(color: const Color(0xFFE8EDF3)),
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.history_rounded,
-            color: textGrey,
-          ),
+          const Icon(Icons.history_rounded, color: textGrey),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
-                color: textGrey,
-                fontSize: 12,
-              ),
+              style: const TextStyle(color: textGrey, fontSize: 12),
             ),
           ),
         ],
@@ -1096,39 +1032,30 @@ class DashboardPage extends StatelessWidget {
 }
 
 // MODEL DATA DIAGRAM
+// Menyimpan nama kategori, jumlah barang, dan warna diagram.
 class _ChartPart {
   final String title;
   final int value;
   final Color color;
 
-  const _ChartPart(
-      this.title,
-      this.value,
-      this.color,
-      );
+  const _ChartPart(this.title, this.value, this.color);
 }
 
 // CUSTOM PAINTER DIAGRAM DONAT
+// Menggambar diagram secara manual menggunakan Canvas Flutter.
 class _DonutPainter extends CustomPainter {
   final List<double> values;
   final List<Color> colors;
 
-  const _DonutPainter({
-    required this.values,
-    required this.colors,
-  });
+  const _DonutPainter({required this.values, required this.colors});
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(
-      size.width / 2,
-      size.height / 2,
-    );
+    // Menentukan titik pusat diagram.
+    final center = Offset(size.width / 2, size.height / 2);
 
-    final radius = math.min(
-      size.width,
-      size.height,
-    ) / 2;
+    // Radius menyesuaikan ukuran area gambar.
+    final radius = math.min(size.width, size.height) / 2;
 
     const strokeWidth = 13.0;
 
@@ -1137,31 +1064,31 @@ class _DonutPainter extends CustomPainter {
       radius: radius - strokeWidth / 2,
     );
 
+    // Menjumlahkan seluruh nilai kategori.
     final total = values.fold<double>(
       0,
-          (akumulasi, value) => akumulasi + value,
+      (akumulasi, value) => akumulasi + value,
     );
 
+    // Menggambar lingkaran dasar sebelum segmen diagram.
     final backgroundPaint = Paint()
       ..color = const Color(0xFFE8EDF3)
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth;
 
-    canvas.drawCircle(
-      center,
-      radius - strokeWidth / 2,
-      backgroundPaint,
-    );
+    canvas.drawCircle(center, radius - strokeWidth / 2, backgroundPaint);
 
+    // Jika belum ada data, cukup tampilkan lingkaran dasar.
     if (total <= 0) return;
 
+    // Diagram dimulai dari posisi atas lingkaran.
     double startAngle = -math.pi / 2;
 
+    // Menggambar setiap segmen sesuai proporsi nilainya.
     for (int i = 0; i < values.length; i++) {
       if (values[i] <= 0) continue;
 
-      final sweepAngle =
-          (values[i] / total) * math.pi * 2;
+      final sweepAngle = (values[i] / total) * math.pi * 2;
 
       final paint = Paint()
         ..color = colors[i]
@@ -1169,21 +1096,16 @@ class _DonutPainter extends CustomPainter {
         ..strokeWidth = strokeWidth
         ..strokeCap = StrokeCap.butt;
 
-      canvas.drawArc(
-        rect,
-        startAngle,
-        sweepAngle,
-        false,
-        paint,
-      );
+      canvas.drawArc(rect, startAngle, sweepAngle, false, paint);
 
+      // Posisi awal segmen berikutnya.
       startAngle += sweepAngle;
     }
   }
 
+  // Meminta Flutter menggambar ulang diagram jika data berubah.
   @override
   bool shouldRepaint(covariant _DonutPainter oldDelegate) {
-    return oldDelegate.values != values ||
-        oldDelegate.colors != colors;
+    return oldDelegate.values != values || oldDelegate.colors != colors;
   }
 }

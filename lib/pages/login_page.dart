@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'dashboard_page.dart';
 
+/// Halaman login administrator INVENTARIS LAB.
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
@@ -11,6 +12,7 @@ class LoginPage extends StatefulWidget {
   State<LoginPage> createState() => _LoginPageState();
 }
 
+/// Mengelola input, autentikasi, dan tampilan halaman login.
 class _LoginPageState extends State<LoginPage> {
   final usernameController = TextEditingController();
   final passwordController = TextEditingController();
@@ -22,12 +24,14 @@ class _LoginPageState extends State<LoginPage> {
   // FIREBASE LOGIN
   // ==========================================
 
+  /// Melakukan autentikasi dan memeriksa hak akses administrator.
   Future<void> login() async {
     if (isAuthenticating) return;
 
     final email = usernameController.text.trim();
     final password = passwordController.text;
 
+    // Memastikan email dan password telah diisi.
     if (email.isEmpty || password.isEmpty) {
       showMessage('Email dan password wajib diisi', Colors.orange);
       return;
@@ -36,8 +40,8 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => isAuthenticating = true);
 
     try {
-      final credential = await FirebaseAuth.instance
-          .signInWithEmailAndPassword(
+      // Memverifikasi akun melalui Firebase Authentication.
+      final credential = await FirebaseAuth.instance.signInWithEmailAndPassword(
         email: email,
         password: password,
       );
@@ -48,6 +52,7 @@ class _LoginPageState extends State<LoginPage> {
         throw Exception('Data pengguna tidak ditemukan');
       }
 
+      // Mengambil profil pengguna berdasarkan UID Firebase.
       final userDoc = await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
@@ -55,41 +60,32 @@ class _LoginPageState extends State<LoginPage> {
 
       if (!userDoc.exists) {
         await FirebaseAuth.instance.signOut();
-        throw Exception(
-          'Profil pengguna belum terdaftar di Firestore',
-        );
+        throw Exception('Profil pengguna belum terdaftar di Firestore');
       }
 
       final userData = userDoc.data()!;
 
-      if (userData['aktif'] != true ||
-          userData['role'] != 'admin') {
+      // Memastikan akun aktif dan memiliki role administrator.
+      if (userData['aktif'] != true || userData['role'] != 'admin') {
         await FirebaseAuth.instance.signOut();
-        throw Exception(
-          'Akun tidak aktif atau bukan Administrator',
-        );
+        throw Exception('Akun tidak aktif atau bukan Administrator');
       }
 
       if (!mounted) return;
 
-      showMessage(
-        'Login berhasil. Selamat datang!',
-        Colors.green,
-      );
+      showMessage('Login berhasil. Selamat datang!', Colors.green);
 
-      await Future.delayed(
-        const Duration(milliseconds: 500),
-      );
+      await Future.delayed(const Duration(milliseconds: 500));
 
       if (!mounted) return;
 
+      // Membuka dashboard dan mengganti halaman login.
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(
-          builder: (_) => const DashboardPage(),
-        ),
+        MaterialPageRoute(builder: (_) => const DashboardPage()),
       );
     } on FirebaseAuthException catch (e) {
+      // Menyesuaikan pesan berdasarkan kode error Firebase.
       String message;
 
       switch (e.code) {
@@ -115,19 +111,19 @@ class _LoginPageState extends State<LoginPage> {
         showMessage(message, Colors.red);
       }
     } catch (e) {
+      // Menampilkan pesan kesalahan selain error autentikasi.
       if (mounted) {
-        showMessage(
-          e.toString().replaceFirst('Exception: ', ''),
-          Colors.red,
-        );
+        showMessage(e.toString().replaceFirst('Exception: ', ''), Colors.red);
       }
     } finally {
+      // Mengakhiri status loading setelah proses login selesai.
       if (mounted) {
         setState(() => isAuthenticating = false);
       }
     }
   }
 
+  /// Menampilkan notifikasi hasil proses login.
   void showMessage(String message, Color color) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -140,6 +136,7 @@ class _LoginPageState extends State<LoginPage> {
       );
   }
 
+  // Membersihkan controller ketika halaman ditutup.
   @override
   void dispose() {
     usernameController.dispose();
@@ -174,24 +171,17 @@ class _LoginPageState extends State<LoginPage> {
             Positioned(
               top: -100,
               left: -100,
-              child: _glowCircle(
-                300,
-                const Color(0xFF12A8FF),
-              ),
+              child: _glowCircle(300, const Color(0xFF12A8FF)),
             ),
             Positioned(
               bottom: -120,
               right: -80,
-              child: _glowCircle(
-                320,
-                const Color(0xFF27D76C),
-              ),
+              child: _glowCircle(320, const Color(0xFF27D76C)),
             ),
             SafeArea(
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  // Gunakan sisi terpendek untuk membedakan desktop dan HP.
-                  // HP landscape bisa sangat lebar, tetapi sisi pendeknya tetap kecil.
+                  // Menentukan tampilan berdasarkan ukuran dan orientasi layar.
                   final shortestSide = constraints.biggest.shortestSide;
                   final isDesktop = shortestSide >= 600;
                   final isLandscape =
@@ -219,6 +209,7 @@ class _LoginPageState extends State<LoginPage> {
   // BACKGROUND DECORATION
   // ==========================================
 
+  /// Membuat dekorasi lingkaran bercahaya pada background.
   Widget _glowCircle(double size, Color color) {
     return IgnorePointer(
       child: Container(
@@ -243,26 +234,18 @@ class _LoginPageState extends State<LoginPage> {
   // DESKTOP / LAPTOP
   // ==========================================
 
+  /// Menampilkan layout login untuk desktop dan laptop.
   Widget _desktopLayout() {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1450),
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 40,
-            vertical: 20,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 20),
           child: Row(
             children: [
-              Expanded(
-                flex: 11,
-                child: _mascotSection(isDesktop: true),
-              ),
+              Expanded(flex: 11, child: _mascotSection(isDesktop: true)),
               const SizedBox(width: 35),
-              Expanded(
-                flex: 9,
-                child: _loginSection(),
-              ),
+              Expanded(flex: 9, child: _loginSection()),
             ],
           ),
         ),
@@ -274,22 +257,17 @@ class _LoginPageState extends State<LoginPage> {
   // MOBILE PORTRAIT
   // ==========================================
 
+  /// Menampilkan layout login smartphone posisi portrait.
   Widget _mobileLayout() {
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.symmetric(
-        horizontal: 22,
-        vertical: 20,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
           child: Column(
             children: [
-              SizedBox(
-                height: 330,
-                child: _mascotSection(isDesktop: false),
-              ),
+              SizedBox(height: 330, child: _mascotSection(isDesktop: false)),
               const SizedBox(height: 12),
               _loginSection(),
               const SizedBox(height: 25),
@@ -305,6 +283,7 @@ class _LoginPageState extends State<LoginPage> {
   // MOBILE LANDSCAPE
   // ==========================================
 
+  /// Menampilkan layout login smartphone posisi landscape.
   Widget _mobileLandscapeLayout(BoxConstraints constraints) {
     return SizedBox.expand(
       child: Padding(
@@ -347,31 +326,25 @@ class _LoginPageState extends State<LoginPage> {
                   const Text(
                     'Inventaris Lab Komputer',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 8,
-                    ),
+                    style: TextStyle(color: Colors.white70, fontSize: 8),
                   ),
                   const SizedBox(height: 3),
                 ],
               ),
             ),
             const SizedBox(width: 6),
-            Expanded(
-              flex: 64,
-              child: _loginSection(compact: true),
-            ),
+            Expanded(flex: 64, child: _loginSection(compact: true)),
           ],
         ),
       ),
     );
   }
 
-
   // ==========================================
   // MASCOT DESKTOP
   // ==========================================
 
+  /// Menampilkan ilustrasi dan identitas aplikasi.
   Widget _mascotSection({required bool isDesktop}) {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -382,10 +355,7 @@ class _LoginPageState extends State<LoginPage> {
             duration: const Duration(milliseconds: 1200),
             curve: Curves.easeOutBack,
             builder: (context, scale, child) {
-              return Transform.scale(
-                scale: scale,
-                child: child,
-              );
+              return Transform.scale(scale: scale, child: child);
             },
             child: Image.asset(
               'assets/images/tanto_tech.png',
@@ -393,11 +363,7 @@ class _LoginPageState extends State<LoginPage> {
               alignment: Alignment.bottomCenter,
               errorBuilder: (context, error, stackTrace) {
                 return const Center(
-                  child: Icon(
-                    Icons.person,
-                    color: Colors.white,
-                    size: 120,
-                  ),
+                  child: Icon(Icons.person, color: Colors.white, size: 120),
                 );
               },
             ),
@@ -405,10 +371,10 @@ class _LoginPageState extends State<LoginPage> {
         ),
         const SizedBox(height: 10),
         const Text(
-          'TNT TECH',
+          'INVENTARIS LABORATORIUM COMPUTER',
           style: TextStyle(
             color: Colors.white,
-            fontSize: 15,
+            fontSize: 10,
             fontWeight: FontWeight.w900,
             letterSpacing: 3,
           ),
@@ -431,15 +397,14 @@ class _LoginPageState extends State<LoginPage> {
   // LOGIN SECTION
   // ==========================================
 
+  /// Membentuk card utama form login.
   Widget _loginSection({bool compact = false}) {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(compact ? 6 : 20),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.96),
-        borderRadius: BorderRadius.circular(
-          compact ? 14 : 28,
-        ),
+        borderRadius: BorderRadius.circular(compact ? 14 : 28),
         border: Border.all(
           color: Colors.white.withValues(alpha: 0.8),
           width: compact ? 1 : 2,
@@ -454,9 +419,9 @@ class _LoginPageState extends State<LoginPage> {
       ),
       child: compact
           ? SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        child: _loginContent(compact: true),
-      )
+              physics: const BouncingScrollPhysics(),
+              child: _loginContent(compact: true),
+            )
           : _loginContent(),
     );
   }
@@ -465,6 +430,7 @@ class _LoginPageState extends State<LoginPage> {
   // LOGIN FORM CONTENT
   // ==========================================
 
+  /// Menampilkan komponen input dan tombol login.
   Widget _loginContent({bool compact = false}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -492,14 +458,12 @@ class _LoginPageState extends State<LoginPage> {
         Text(
           'Silakan login untuk melanjutkan',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            color: Colors.blueGrey,
-            fontSize: compact ? 6 : 12,
-          ),
+          style: TextStyle(color: Colors.blueGrey, fontSize: compact ? 6 : 12),
         ),
 
         SizedBox(height: compact ? 3 : 15),
 
+        // Input email pengguna.
         _inputField(
           controller: usernameController,
           label: 'Email Address',
@@ -511,6 +475,7 @@ class _LoginPageState extends State<LoginPage> {
 
         SizedBox(height: compact ? 3 : 12),
 
+        // Input password dengan fitur tampil/sembunyi.
         _inputField(
           controller: passwordController,
           label: 'Password',
@@ -522,10 +487,7 @@ class _LoginPageState extends State<LoginPage> {
           suffix: IconButton(
             padding: EdgeInsets.zero,
             constraints: compact
-                ? const BoxConstraints(
-              minWidth: 32,
-              minHeight: 32,
-            )
+                ? const BoxConstraints(minWidth: 32, minHeight: 32)
                 : null,
             onPressed: () {
               setState(() {
@@ -544,6 +506,7 @@ class _LoginPageState extends State<LoginPage> {
 
         SizedBox(height: compact ? 4 : 20),
 
+        // Tombol login dengan indikator proses autentikasi.
         SizedBox(
           height: compact ? 30 : 58,
           child: ElevatedButton(
@@ -555,47 +518,39 @@ class _LoginPageState extends State<LoginPage> {
               elevation: compact ? 2 : 5,
               padding: EdgeInsets.zero,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(
-                  compact ? 10 : 17,
-                ),
+                borderRadius: BorderRadius.circular(compact ? 10 : 17),
               ),
             ),
             child: isAuthenticating
                 ? SizedBox(
-              width: compact ? 18 : 24,
-              height: compact ? 18 : 24,
-              child: const CircularProgressIndicator(
-                color: Colors.white,
-                strokeWidth: 2.5,
-              ),
-            )
+                    width: compact ? 18 : 24,
+                    height: compact ? 18 : 24,
+                    child: const CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2.5,
+                    ),
+                  )
                 : Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.login_rounded,
-                  size: compact ? 16 : 23,
-                ),
-                SizedBox(width: compact ? 6 : 12),
-                Text(
-                  'MASUK',
-                  style: TextStyle(
-                    fontSize: compact ? 12 : 17,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.login_rounded, size: compact ? 16 : 23),
+                      SizedBox(width: compact ? 6 : 12),
+                      Text(
+                        'MASUK',
+                        style: TextStyle(
+                          fontSize: compact ? 12 : 17,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
           ),
         ),
 
         SizedBox(height: compact ? 3 : 12),
 
-        Divider(
-          color: const Color(0xFFD8E2F2),
-          height: compact ? 10 : null,
-        ),
+        Divider(color: const Color(0xFFD8E2F2), height: compact ? 10 : null),
 
         SizedBox(height: compact ? 2 : 10),
 
@@ -617,6 +572,7 @@ class _LoginPageState extends State<LoginPage> {
   // INPUT FIELD
   // ==========================================
 
+  /// Membentuk input email dan password.
   Widget _inputField({
     required TextEditingController controller,
     required String label,
@@ -642,10 +598,7 @@ class _LoginPageState extends State<LoginPage> {
       decoration: InputDecoration(
         isDense: compact,
         constraints: compact
-            ? const BoxConstraints(
-          minHeight: 32,
-          maxHeight: 38,
-        )
+            ? const BoxConstraints(minHeight: 32, maxHeight: 38)
             : null,
         labelText: label,
         labelStyle: TextStyle(
@@ -658,10 +611,7 @@ class _LoginPageState extends State<LoginPage> {
           size: compact ? 14 : 22,
         ),
         prefixIconConstraints: compact
-            ? const BoxConstraints(
-          minWidth: 34,
-          minHeight: 34,
-        )
+            ? const BoxConstraints(minWidth: 34, minHeight: 34)
             : null,
         suffixIcon: suffix,
         filled: true,
@@ -671,29 +621,16 @@ class _LoginPageState extends State<LoginPage> {
           horizontal: compact ? 4 : 15,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(
-            compact ? 9 : 16,
-          ),
-          borderSide: const BorderSide(
-            color: Color(0xFFD5E2F4),
-          ),
+          borderRadius: BorderRadius.circular(compact ? 9 : 16),
+          borderSide: const BorderSide(color: Color(0xFFD5E2F4)),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(
-            compact ? 9 : 16,
-          ),
-          borderSide: const BorderSide(
-            color: Color(0xFFD5E2F4),
-          ),
+          borderRadius: BorderRadius.circular(compact ? 9 : 16),
+          borderSide: const BorderSide(color: Color(0xFFD5E2F4)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(
-            compact ? 9 : 16,
-          ),
-          borderSide: const BorderSide(
-            color: Color(0xFF0878D8),
-            width: 2,
-          ),
+          borderRadius: BorderRadius.circular(compact ? 9 : 16),
+          borderSide: const BorderSide(color: Color(0xFF0878D8), width: 2),
         ),
       ),
     );
@@ -703,6 +640,7 @@ class _LoginPageState extends State<LoginPage> {
   // FOOTER MOBILE PORTRAIT
   // ==========================================
 
+  /// Menampilkan identitas sekolah pada bagian bawah halaman.
   Widget _footer() {
     return const Column(
       children: [
@@ -729,10 +667,7 @@ class _LoginPageState extends State<LoginPage> {
         Text(
           'Bersama Teknologi, Menuju Sekolah Digital',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            color: Colors.white54,
-            fontSize: 12,
-          ),
+          style: TextStyle(color: Colors.white54, fontSize: 12),
         ),
       ],
     );

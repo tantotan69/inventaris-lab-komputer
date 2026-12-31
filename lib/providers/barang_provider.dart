@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/barang_model.dart';
 
+/// Mengelola data inventaris dari Firestore menggunakan Provider.
 class BarangProvider extends ChangeNotifier {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
@@ -11,16 +12,19 @@ class BarangProvider extends ChangeNotifier {
   bool _isLoading = false;
   String? _error;
 
+  // Getter untuk mengakses data dan status Provider.
   List<BarangModel> get daftarBarang => _daftarBarang;
   bool get isLoading => _isLoading;
   String? get error => _error;
 
+  /// Mengambil dan mengelompokkan data kategori serta barang.
   Future<void> fetchBarang() async {
     _isLoading = true;
     _error = null;
     notifyListeners();
 
     try {
+      // Mengambil data dari dua koleksi Firestore.
       final kategoriSnapshot =
       await _db.collection('kategori_barang').get();
 
@@ -29,6 +33,7 @@ class BarangProvider extends ChangeNotifier {
 
       final List<BarangModel> hasil = [];
 
+      // Mengelompokkan unit barang berdasarkan ID kategori.
       for (final kategoriDoc in kategoriSnapshot.docs) {
         final dataKategori = kategoriDoc.data();
         final idKategori = kategoriDoc.id;
@@ -41,7 +46,7 @@ class BarangProvider extends ChangeNotifier {
             .map((doc) {
           final data = doc.data();
 
-          // Menggunakan ID dokumen jika field kode kosong.
+          // Menggunakan ID dokumen jika kode barang kosong.
           final kode = data['kode']?.toString().isNotEmpty == true
               ? data['kode'].toString()
               : doc.id;
@@ -51,13 +56,13 @@ class BarangProvider extends ChangeNotifier {
             kondisi: data['kondisi']?.toString() ??
                 'Belum diperiksa',
 
-            // Membaca rating terakhir dari Firestore.
+            // Membaca nilai rating pemeriksaan terakhir.
             ratingTerakhir:
             data['rating_terakhir'] is num
                 ? (data['rating_terakhir'] as num).toInt()
                 : null,
 
-            // Membaca detail pemeriksaan terakhir.
+            // Mengambil detail hasil pemeriksaan komponen.
             hasilKomponen:
             (data['hasil_komponen'] as List<dynamic>? ?? [])
                 .map(
@@ -76,6 +81,7 @@ class BarangProvider extends ChangeNotifier {
         })
             .toList();
 
+        // Membentuk objek kategori beserta daftar unit barang.
         hasil.add(
           BarangModel(
             id: idKategori,
@@ -88,18 +94,23 @@ class BarangProvider extends ChangeNotifier {
         );
       }
 
+      // Memperbarui daftar inventaris setelah data berhasil diambil.
       _daftarBarang = hasil;
+
     } catch (e, stackTrace) {
+      // Menangani kesalahan pengambilan data dari Firestore.
       debugPrint('Gagal memuat inventaris: $e');
       debugPrintStack(stackTrace: stackTrace);
 
       _error = 'Gagal memuat data inventaris: $e';
     } finally {
+      // Mengakhiri loading dan memperbarui tampilan aplikasi.
       _isLoading = false;
       notifyListeners();
     }
   }
 
+  /// Mengonversi Timestamp Firestore menjadi DateTime.
   DateTime? _toDateTime(dynamic value) {
     if (value is Timestamp) {
       return value.toDate();

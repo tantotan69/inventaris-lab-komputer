@@ -22,7 +22,7 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  // Inisialisasi format tanggal bahasa Indonesia.
+  // Mengaktifkan format tanggal bahasa Indonesia.
   await initializeDateFormatting('id_ID', null);
 
   // Menjalankan aplikasi dengan Provider.
@@ -47,8 +47,6 @@ class InventarisApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Inventaris Lab Komputer',
-
-      // Halaman pertama aplikasi.
       home: const LoginPage(),
     );
   }

@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
@@ -6,6 +5,8 @@ import 'package:intl/intl.dart';
 class RiwayatPemeriksaanPage extends StatelessWidget {
   const RiwayatPemeriksaanPage({super.key});
 
+  // Menentukan warna berdasarkan kondisi perangkat.
+  // Warna membantu pengguna mengenali kondisi perangkat dengan cepat.
   Color warnaKondisi(String kondisi) {
     switch (kondisi) {
       case 'Baik':
@@ -19,6 +20,8 @@ class RiwayatPemeriksaanPage extends StatelessWidget {
     }
   }
 
+  // Mengubah Firestore Timestamp menjadi tanggal dan waktu
+  // dengan format Indonesia.
   String formatTanggal(dynamic timestamp) {
     if (timestamp is Timestamp) {
       return DateFormat(
@@ -30,16 +33,17 @@ class RiwayatPemeriksaanPage extends StatelessWidget {
     return 'Tanggal belum tersedia';
   }
 
+  // Menampilkan detail pemeriksaan ketika pengguna
+  // memilih salah satu riwayat pada daftar.
   void tampilkanDetail(BuildContext context, Map<String, dynamic> data) {
+    // Mengambil daftar hasil pemeriksaan setiap komponen.
     final komponen = data['hasil_komponen'] as List? ?? [];
 
     showDialog(
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: Text(
-            'Detail ${data['kode_barang'] ?? '-'}',
-          ),
+          title: Text('Detail ${data['kode_barang'] ?? '-'}'),
           content: SizedBox(
             width: double.maxFinite,
             child: SingleChildScrollView(
@@ -58,9 +62,12 @@ class RiwayatPemeriksaanPage extends StatelessWidget {
 
                   const SizedBox(height: 10),
 
+                  // Menampilkan pesan jika tidak ada data komponen.
                   if (komponen.isEmpty)
                     const Text('Tidak ada detail komponen.'),
 
+                  // Menampilkan nama, kondisi, dan catatan
+                  // untuk setiap komponen yang diperiksa.
                   ...komponen.map((item) {
                     final hasil = Map<String, dynamic>.from(item);
 
@@ -71,16 +78,10 @@ class RiwayatPemeriksaanPage extends StatelessWidget {
                         children: [
                           Text(
                             hasil['nama'] ?? '-',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                            ),
+                            style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
-                          Text(
-                            'Kondisi: ${hasil['kondisi'] ?? '-'}',
-                          ),
-                          Text(
-                            'Catatan: ${hasil['catatan'] ?? '-'}',
-                          ),
+                          Text('Kondisi: ${hasil['kondisi'] ?? '-'}'),
+                          Text('Catatan: ${hasil['catatan'] ?? '-'}'),
                         ],
                       ),
                     );
@@ -108,15 +109,19 @@ class RiwayatPemeriksaanPage extends StatelessWidget {
         backgroundColor: Colors.green,
         foregroundColor: Colors.white,
       ),
+
+      // StreamBuilder digunakan agar daftar riwayat
+      // diperbarui secara otomatis ketika data Firestore berubah.
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance
             .collection('pemeriksaan')
-            .orderBy(
-          'tanggal_pemeriksaan',
-          descending: true,
-        )
+            // Mengurutkan riwayat dari pemeriksaan terbaru.
+            .orderBy('tanggal_pemeriksaan', descending: true)
             .snapshots(),
+
         builder: (context, snapshot) {
+          // Menampilkan pesan apabila terjadi kesalahan
+          // saat mengambil data dari Firestore.
           if (snapshot.hasError) {
             return Center(
               child: Padding(
@@ -129,26 +134,28 @@ class RiwayatPemeriksaanPage extends StatelessWidget {
             );
           }
 
+          // Menampilkan indikator selama data masih dimuat.
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
+            return const Center(child: CircularProgressIndicator());
           }
 
+          // Mengambil seluruh dokumen hasil pemeriksaan.
           final dokumen = snapshot.data?.docs ?? [];
 
+          // Kondisi ketika belum ada riwayat pemeriksaan.
           if (dokumen.isEmpty) {
-            return const Center(
-              child: Text('Belum ada riwayat pemeriksaan.'),
-            );
+            return const Center(child: Text('Belum ada riwayat pemeriksaan.'));
           }
 
+          // Menampilkan daftar riwayat pemeriksaan.
           return ListView.builder(
             padding: const EdgeInsets.all(12),
             itemCount: dokumen.length,
             itemBuilder: (context, index) {
+              // Mengambil data setiap dokumen Firestore.
               final data = dokumen[index].data();
 
+              // Mengambil informasi utama hasil pemeriksaan.
               final kode = data['kode_barang'] ?? '-';
               final kategori = data['kategori'] ?? '-';
               final kondisi = data['kondisi'] ?? '-';
@@ -166,22 +173,20 @@ class RiwayatPemeriksaanPage extends StatelessWidget {
                   ),
                   title: Text(
                     kode.toString(),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(kategori.toString()),
+
+                      // Menampilkan waktu pemeriksaan.
                       Text(formatTanggal(data['tanggal_pemeriksaan'])),
+
+                      // Menampilkan rating dan kondisi perangkat.
                       Row(
                         children: [
-                          const Icon(
-                            Icons.star,
-                            size: 17,
-                            color: Colors.amber,
-                          ),
+                          const Icon(Icons.star, size: 17, color: Colors.amber),
                           Text(' $rating/5  '),
                           Text(
                             kondisi.toString(),
@@ -194,8 +199,13 @@ class RiwayatPemeriksaanPage extends StatelessWidget {
                       ),
                     ],
                   ),
+
+                  // Ikon penanda bahwa item dapat dibuka.
                   trailing: const Icon(Icons.chevron_right),
+
+                  // Membuka dialog detail pemeriksaan.
                   onTap: () => tampilkanDetail(context, data),
+
                   isThreeLine: true,
                 ),
               );
