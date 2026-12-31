@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -41,7 +42,8 @@ class _LoginPageState extends State<LoginPage> {
 
     try {
       // Memverifikasi akun melalui Firebase Authentication.
-      final credential = await FirebaseAuth.instance.signInWithEmailAndPassword(
+      final credential =
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
         email: email,
         password: password,
       );
@@ -113,7 +115,10 @@ class _LoginPageState extends State<LoginPage> {
     } catch (e) {
       // Menampilkan pesan kesalahan selain error autentikasi.
       if (mounted) {
-        showMessage(e.toString().replaceFirst('Exception: ', ''), Colors.red);
+        showMessage(
+          e.toString().replaceFirst('Exception: ', ''),
+          Colors.red,
+        );
       }
     } finally {
       // Mengakhiri status loading setelah proses login selesai.
@@ -171,18 +176,26 @@ class _LoginPageState extends State<LoginPage> {
             Positioned(
               top: -100,
               left: -100,
-              child: _glowCircle(300, const Color(0xFF12A8FF)),
+              child: _glowCircle(
+                300,
+                const Color(0xFF12A8FF),
+              ),
             ),
             Positioned(
               bottom: -120,
               right: -80,
-              child: _glowCircle(320, const Color(0xFF27D76C)),
+              child: _glowCircle(
+                320,
+                const Color(0xFF27D76C),
+              ),
             ),
             SafeArea(
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  // Menentukan tampilan berdasarkan ukuran dan orientasi layar.
-                  final shortestSide = constraints.biggest.shortestSide;
+                  // Menentukan layout berdasarkan ukuran layar.
+                  final shortestSide =
+                      constraints.biggest.shortestSide;
+
                   final isDesktop = shortestSide >= 600;
                   final isLandscape =
                       constraints.maxWidth > constraints.maxHeight;
@@ -234,18 +247,39 @@ class _LoginPageState extends State<LoginPage> {
   // DESKTOP / LAPTOP
   // ==========================================
 
-  /// Menampilkan layout login untuk desktop dan laptop.
+  /// Menampilkan layout desktop dengan proporsi seimbang.
   Widget _desktopLayout() {
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1450),
+        constraints: const BoxConstraints(maxWidth: 1300),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 20),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 45,
+            vertical: 30,
+          ),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Expanded(flex: 11, child: _mascotSection(isDesktop: true)),
-              const SizedBox(width: 35),
-              Expanded(flex: 9, child: _loginSection()),
+              // Area logo dan identitas aplikasi.
+              Expanded(
+                flex: 1,
+                child: _mascotSection(isDesktop: true),
+              ),
+
+              const SizedBox(width: 55),
+
+              // Area form login.
+              Expanded(
+                flex: 1,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: 540,
+                    ),
+                    child: _loginSection(),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -261,13 +295,19 @@ class _LoginPageState extends State<LoginPage> {
   Widget _mobileLayout() {
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 22,
+        vertical: 20,
+      ),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
           child: Column(
             children: [
-              SizedBox(height: 330, child: _mascotSection(isDesktop: false)),
+              SizedBox(
+                height: 330,
+                child: _mascotSection(isDesktop: false),
+              ),
               const SizedBox(height: 12),
               _loginSection(),
               const SizedBox(height: 25),
@@ -283,7 +323,7 @@ class _LoginPageState extends State<LoginPage> {
   // MOBILE LANDSCAPE
   // ==========================================
 
-  /// Menampilkan layout login smartphone posisi landscape.
+  /// Menampilkan layout smartphone posisi landscape.
   Widget _mobileLandscapeLayout(BoxConstraints constraints) {
     return SizedBox.expand(
       child: Padding(
@@ -326,14 +366,20 @@ class _LoginPageState extends State<LoginPage> {
                   const Text(
                     'Inventaris Lab Komputer',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white70, fontSize: 8),
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 8,
+                    ),
                   ),
                   const SizedBox(height: 3),
                 ],
               ),
             ),
             const SizedBox(width: 6),
-            Expanded(flex: 64, child: _loginSection(compact: true)),
+            Expanded(
+              flex: 64,
+              child: _loginSection(compact: true),
+            ),
           ],
         ),
       ),
@@ -341,55 +387,78 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   // ==========================================
-  // MASCOT DESKTOP
+  // MASCOT AND APPLICATION IDENTITY
   // ==========================================
 
   /// Menampilkan ilustrasi dan identitas aplikasi.
   Widget _mascotSection({required bool isDesktop}) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Expanded(
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0.96, end: 1),
-            duration: const Duration(milliseconds: 1200),
-            curve: Curves.easeOutBack,
-            builder: (context, scale, child) {
-              return Transform.scale(scale: scale, child: child);
-            },
-            child: Image.asset(
-              'assets/images/tanto_tech.png',
-              fit: BoxFit.contain,
-              alignment: Alignment.bottomCenter,
-              errorBuilder: (context, error, stackTrace) {
-                return const Center(
-                  child: Icon(Icons.person, color: Colors.white, size: 120),
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          // Logo dibatasi ukurannya agar proporsional.
+          SizedBox(
+            width: double.infinity,
+            height: isDesktop ? 390 : 250,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0.96, end: 1),
+              duration: const Duration(milliseconds: 1200),
+              curve: Curves.easeOutBack,
+              builder: (context, scale, child) {
+                return Transform.scale(
+                  scale: scale,
+                  child: child,
                 );
               },
+              child: Image.asset(
+                'assets/images/tanto_tech.png',
+                fit: BoxFit.contain,
+                alignment: Alignment.center,
+                errorBuilder: (context, error, stackTrace) {
+                  return const Center(
+                    child: Icon(
+                      Icons.person,
+                      color: Colors.white,
+                      size: 120,
+                    ),
+                  );
+                },
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 10),
-        const Text(
-          'INVENTARIS LABORATORIUM COMPUTER',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 10,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 3,
+
+          // Identitas aplikasi tepat di bawah logo.
+          const SizedBox(height: 8),
+
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'INVENTARIS LABORATORIUM COMPUTER',
+              maxLines: 1,
+              softWrap: false,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: isDesktop ? 15 : 10,
+                fontWeight: FontWeight.bold,
+                letterSpacing: isDesktop ? 1.5 : 1,
+              ),
+            ),
           ),
-        ),
-        const SizedBox(height: 5),
-        const Text(
-          'Kelola Inventaris Lebih Mudah dan Modern',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: Colors.white70,
-            fontSize: 12,
-            letterSpacing: 0.5,
+
+          const SizedBox(height: 7),
+
+          Text(
+            'Kelola Inventaris Lebih Mudah dan Modern',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.white70,
+              fontSize: isDesktop ? 14 : 12,
+              letterSpacing: 0.5,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -404,7 +473,9 @@ class _LoginPageState extends State<LoginPage> {
       padding: EdgeInsets.all(compact ? 6 : 20),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.96),
-        borderRadius: BorderRadius.circular(compact ? 14 : 28),
+        borderRadius: BorderRadius.circular(
+          compact ? 14 : 28,
+        ),
         border: Border.all(
           color: Colors.white.withValues(alpha: 0.8),
           width: compact ? 1 : 2,
@@ -419,9 +490,9 @@ class _LoginPageState extends State<LoginPage> {
       ),
       child: compact
           ? SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: _loginContent(compact: true),
-            )
+        physics: const BouncingScrollPhysics(),
+        child: _loginContent(compact: true),
+      )
           : _loginContent(),
     );
   }
@@ -441,6 +512,7 @@ class _LoginPageState extends State<LoginPage> {
           color: const Color(0xFF0756B8),
           size: compact ? 18 : 42,
         ),
+
         SizedBox(height: compact ? 1 : 10),
 
         Text(
@@ -458,7 +530,10 @@ class _LoginPageState extends State<LoginPage> {
         Text(
           'Silakan login untuk melanjutkan',
           textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.blueGrey, fontSize: compact ? 6 : 12),
+          style: TextStyle(
+            color: Colors.blueGrey,
+            fontSize: compact ? 6 : 12,
+          ),
         ),
 
         SizedBox(height: compact ? 3 : 15),
@@ -487,7 +562,10 @@ class _LoginPageState extends State<LoginPage> {
           suffix: IconButton(
             padding: EdgeInsets.zero,
             constraints: compact
-                ? const BoxConstraints(minWidth: 32, minHeight: 32)
+                ? const BoxConstraints(
+              minWidth: 32,
+              minHeight: 32,
+            )
                 : null,
             onPressed: () {
               setState(() {
@@ -518,39 +596,47 @@ class _LoginPageState extends State<LoginPage> {
               elevation: compact ? 2 : 5,
               padding: EdgeInsets.zero,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(compact ? 10 : 17),
+                borderRadius: BorderRadius.circular(
+                  compact ? 10 : 17,
+                ),
               ),
             ),
             child: isAuthenticating
                 ? SizedBox(
-                    width: compact ? 18 : 24,
-                    height: compact ? 18 : 24,
-                    child: const CircularProgressIndicator(
-                      color: Colors.white,
-                      strokeWidth: 2.5,
-                    ),
-                  )
+              width: compact ? 18 : 24,
+              height: compact ? 18 : 24,
+              child: const CircularProgressIndicator(
+                color: Colors.white,
+                strokeWidth: 2.5,
+              ),
+            )
                 : Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.login_rounded, size: compact ? 16 : 23),
-                      SizedBox(width: compact ? 6 : 12),
-                      Text(
-                        'MASUK',
-                        style: TextStyle(
-                          fontSize: compact ? 12 : 17,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1,
-                        ),
-                      ),
-                    ],
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.login_rounded,
+                  size: compact ? 16 : 23,
+                ),
+                SizedBox(width: compact ? 6 : 12),
+                Text(
+                  'MASUK',
+                  style: TextStyle(
+                    fontSize: compact ? 12 : 17,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1,
                   ),
+                ),
+              ],
+            ),
           ),
         ),
 
         SizedBox(height: compact ? 3 : 12),
 
-        Divider(color: const Color(0xFFD8E2F2), height: compact ? 10 : null),
+        Divider(
+          color: const Color(0xFFD8E2F2),
+          height: compact ? 10 : null,
+        ),
 
         SizedBox(height: compact ? 2 : 10),
 
@@ -598,7 +684,10 @@ class _LoginPageState extends State<LoginPage> {
       decoration: InputDecoration(
         isDense: compact,
         constraints: compact
-            ? const BoxConstraints(minHeight: 32, maxHeight: 38)
+            ? const BoxConstraints(
+          minHeight: 32,
+          maxHeight: 38,
+        )
             : null,
         labelText: label,
         labelStyle: TextStyle(
@@ -611,7 +700,10 @@ class _LoginPageState extends State<LoginPage> {
           size: compact ? 14 : 22,
         ),
         prefixIconConstraints: compact
-            ? const BoxConstraints(minWidth: 34, minHeight: 34)
+            ? const BoxConstraints(
+          minWidth: 34,
+          minHeight: 34,
+        )
             : null,
         suffixIcon: suffix,
         filled: true,
@@ -621,16 +713,29 @@ class _LoginPageState extends State<LoginPage> {
           horizontal: compact ? 4 : 15,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(compact ? 9 : 16),
-          borderSide: const BorderSide(color: Color(0xFFD5E2F4)),
+          borderRadius: BorderRadius.circular(
+            compact ? 9 : 16,
+          ),
+          borderSide: const BorderSide(
+            color: Color(0xFFD5E2F4),
+          ),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(compact ? 9 : 16),
-          borderSide: const BorderSide(color: Color(0xFFD5E2F4)),
+          borderRadius: BorderRadius.circular(
+            compact ? 9 : 16,
+          ),
+          borderSide: const BorderSide(
+            color: Color(0xFFD5E2F4),
+          ),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(compact ? 9 : 16),
-          borderSide: const BorderSide(color: Color(0xFF0878D8), width: 2),
+          borderRadius: BorderRadius.circular(
+            compact ? 9 : 16,
+          ),
+          borderSide: const BorderSide(
+            color: Color(0xFF0878D8),
+            width: 2,
+          ),
         ),
       ),
     );
@@ -667,7 +772,10 @@ class _LoginPageState extends State<LoginPage> {
         Text(
           'Bersama Teknologi, Menuju Sekolah Digital',
           textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.white54, fontSize: 12),
+          style: TextStyle(
+            color: Colors.white54,
+            fontSize: 12,
+          ),
         ),
       ],
     );
